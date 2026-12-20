@@ -25,7 +25,13 @@
 <select aria-label="Seeded forwarding delay" id="delay"><option value="0">No delay</option><option value="5">0–5 ms</option><option value="20">0–20 ms</option></select>
 <button id="compare" class="primary">Compare receivers →</button></div>
 </div>
-<div id="targetBox" hidden><p>This sends 12, 46 or 92 synthetic requests (1, 3 or 6 rounds) to your configured local test endpoint. A count probe is required for a positive verdict.</p><button id="external">Test local endpoint</button></div>
+<details id="gateLab" hidden>
+<summary>CLI walkthrough · Strict timing and multiple instances</summary>
+<p>Recorded with <code>npm run gates</code>. Compare the same count-only receiver with and without a timing requirement. Then inspect the fast receiver and the shared database.</p>
+<div id="gateTabs" aria-label="Recorded CLI experiments"></div>
+<div id="gateResult" aria-live="polite"></div>
+</details>
+<div id="targetBox"  hidden><p>This sends 12, 46 or 92 synthetic requests (1, 3 or 6 rounds) to your configured local test endpoint. A count probe is required for a positive verdict.</p><button id="external">Test local endpoint</button></div>
 <p id="runState" role="status"></p>
 <div id="previous" hidden><select id="runA" aria-label="Run A"></select><select id="runB" aria-label="Run B"></select><button id="diff">Compare saved runs</button></div>
 <div id="results"></div>

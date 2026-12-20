@@ -1,11 +1,14 @@
 // Capture only fresh synthetic fixtures. Never bundle the user's working database.
-import { spawn } from 'node:child_process'
+import { spawn, execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
 import { summarize } from './public/trace.js'
 
+const gates = JSON.parse(
+  execFileSync(process.execPath, ['examples/gates.js', '--json'], { encoding: 'utf8' }),
+)
 const temp = mkdtempSync(tmpdir() + '/capture-')
 const server = spawn(process.execPath, ['server.js'], {
   stdio: ['ignore', 'pipe', 'inherit'],
@@ -27,8 +30,7 @@ try {
     return response.json()
   }
   const verify = {}
-  for (const kind of ['atomic', 'racy', 'shared'])
-    verify[kind] = await request('verify', { kind, rounds: 6 })
+  for (const kind of ['atomic', 'racy', 'shared']) verify[kind] = await request('verify', { kind, rounds: 6 })
   const demo = (await request('demo', {})).id
   const runs = {},
     traces = {}
@@ -46,7 +48,7 @@ try {
   for (const id of Object.values(runs)) {
     if (!summarize(traces[id]).passed) throw Error('Failed verification for ' + id)
   }
-  const data = JSON.stringify({ demo, runs, traces, overview, verify }).replaceAll('<', '\\u003c')
+  const data = JSON.stringify({ demo, runs, traces, overview, verify, gates }).replaceAll('<', '\\u003c')
   const read = (file) => readFileSync('public/' + file, 'utf8')
   const js = read('trace.js') + '\n' + read('app.js').replace(/^import .*trace\.js.*$/m, '')
   const html = read('index.html')

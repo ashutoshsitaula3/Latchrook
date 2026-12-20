@@ -26,6 +26,14 @@ with sync_playwright() as driver:
         page.click(".x")
         page.click('[href="#verify"]')
         page.get_by_text("6 orders observed").wait_for()
+        page.click("#gateLab summary")
+        assert "Exit 0" in page.locator("#gateResult").inner_text()
+        page.get_by_role("button",name="Count only with strict timing").click()
+        assert "Exit 2" in page.locator("#gateResult").inner_text()
+        page.get_by_role("button",name="Two processes",exact=True).click()
+        assert "2 instances" in page.locator("#gateResult").inner_text()
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.click("#gateLab summary")
         assert page.locator(".badge.fail").count() == 2
         page.locator(".timingNote details summary").click()
         assert page.locator(".windowLine rect").count() == 6

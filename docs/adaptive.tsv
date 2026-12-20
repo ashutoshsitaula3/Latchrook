@@ -1,0 +1,14 @@
+{"node":"v24.24.0","time":"2026-12-20T22:23:11.017Z","minimum":3,"platform":"linux"}
+mode	parallel	rounds	N	exit0	exit1	exit2	meanRoundsPerRace	meanSessionMs
+# 1 instance(s), 400 paired trials, 0 duplicate trials, 0 inconclusive trials
+sync-1	1	auto	1	0	0	1	60.00	2176.68
+# 2 instance(s), 400 paired trials, 22 duplicate trials, 0 inconclusive trials
+sync-2	1	auto	100	0	99	1	10.42	59.32
+correct-1ms	1	6	30	3	0	27	6.00	254.93
+correct-1ms	1	12	20	18	0	2	12.00	464.13
+correct-1ms	1	30	20	20	0	0	30.00	1129.52
+correct-1ms	1	60	20	20	0	0	60.00	2198.76
+correct-1ms	1	auto	100	100	0	0	5.17	114.07
+relay-only	1	6	100	2	0	98	6.00	171.23
+relay-only	4	6	100	67	0	33	6.00	460.83
+strict	1	6	10	0	0	10	6.00	175.86

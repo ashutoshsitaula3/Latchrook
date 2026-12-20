@@ -1,3 +1,10 @@
+# Replay v4.2.0
+
+- The CLI now defaults to adaptive rounds. Pin `--rounds 6` for the previous fixed schedule. Auto stops at the first confirmed failure and reports the scenarios reached.
+- Use `--require-receiver-timing` for a strict CI gate. Without it a relay-only success still exits 0 and emits a warning.
+- Repeat `--target` to test multiple instances with an aggregate probe. Timing windows across processes require a shared epoch clock.
+- Run `npm run gates` for the terminal demo and `node checks/measure.js` to reproduce the study. The public preview uses synthetic recordings only.
+
 # Replay v4.1.0
 
 Run `npm run evidence` for a side-by-side demonstration of network overlap, receiver overlap, duplicate orders and a database-enforced unique write.

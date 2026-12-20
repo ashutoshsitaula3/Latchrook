@@ -48,6 +48,8 @@ function junit(report) {
       child +
       '<system-out>' +
       r.label +
+      '; rounds ' +
+      r.roundsUsed +
       '; N/A ' +
       r.na +
       '; inconclusive ' +
@@ -85,6 +87,9 @@ async function main() {
     allowPositionals: true,
     options: {
       ...Object.fromEntries(strings.map((k) => [k, { type: 'string' }])),
+      target: { type: 'string', multiple: true },
+      probe: { type: 'string' },
+      'require-receiver-timing': { type: 'boolean' },
       header: { type: 'string', multiple: true },
       init: { type: 'boolean' },
       annotations: { type: 'boolean' },
@@ -95,7 +100,7 @@ async function main() {
     const template = {
       target: 'http://127.0.0.1:4000/orders',
       probe: 'http://127.0.0.1:4000/count',
-      rounds: 6,
+      rounds: 'auto',
       minOverlapped: 3,
       seed: 7,
       delay: 0,
@@ -111,8 +116,15 @@ async function main() {
   }
   if (positionals.length > 2) usage('Expected a target URL and an optional count URL.')
   const file = config(v.config)
-  const target = endpoint(positionals[0] || file.target, 'Target')
-  const probe = positionals[1] || file.probe
+  if ((v.target && positionals.length > 1) || (v.probe && positionals.length > (v.target ? 0 : 1)))
+    usage('Choose one probe URL.')
+  const inputs = v.target ?? (positionals.length ? [positionals[0]] : (file.targets ?? [file.target]))
+  if (!Array.isArray(inputs) || !inputs.length || inputs.length > 20) usage('Provide 1–20 local targets.')
+  const targets = inputs.map((url) => endpoint(url, 'Target'))
+  const probe = v.probe ?? positionals[v.target ? 0 : 1] ?? file.probe
+  if (file.requireReceiverTiming !== undefined && typeof file.requireReceiverTiming !== 'boolean')
+    usage('requireReceiverTiming must be boolean.')
+  const requested = v.rounds ?? file.rounds ?? 'auto'
   const headers = { ...file.headers }
   for (const pair of v.header || []) {
     const split = pair.indexOf(':')
@@ -135,12 +147,19 @@ async function main() {
   )
     usage('Body template must include {{event_id}} and fit within 16,384 characters.')
   const cfg = {
-    target,
+    target: targets[0],
+    targets,
+    requireReceiverTiming: v['require-receiver-timing'] ?? file.requireReceiverTiming ?? false,
     probe: probe && endpoint(probe, 'Probe'),
     headers,
     template,
-    rounds: integer('rounds', 1, 60, 6),
-    minOverlapped: integer('min-overlapped', 1, 60, file.minOverlapped ?? 3),
+    rounds: requested === 'auto' ? 'auto' : integer('rounds', 1, 60, 6),
+    minOverlapped: integer(
+      'min-overlapped',
+      1,
+      60,
+      file.minOverlapped ?? Math.min(3, requested === 'auto' ? 60 : Number(requested)),
+    ),
     seed: integer('seed', 0, 4294967295, 7),
     delay: integer('delay', 0, 50, 0),
     concurrency: integer('concurrency', 2, 20),
@@ -169,11 +188,16 @@ async function main() {
     } catch {
       usage('Cannot create --junit report. Choose a writable, unused path.')
     }
+  const relayOnly = (r) => r.receiverTimedRounds < r.roundsUsed && report.rows.indexOf(r) >= 2
+  if (report.rows.some(relayOnly))
+    console.error(
+      'Replay: relay overlap only for some race attempts. Receiver concurrency is unverified. Use --require-receiver-timing for a strict gate.',
+    )
   if (v.annotations)
     for (const row of report.rows)
       console.error(
         '::' +
-          (row.verdict === 'pass' ? 'notice' : 'error') +
+          (row.verdict === 'pass' ? (relayOnly(row) ? 'warning' : 'notice') : 'error') +
           ' title=Replay ' +
           row.name +
           '::' +

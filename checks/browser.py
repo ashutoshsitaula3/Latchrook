@@ -74,7 +74,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as driver:
             page.select_option("#trial","1")
             page.get_by_text("1 order observed",exact=True).wait_for()
             page.click("#diff")
-            page.locator(".pick").first.wait_for()
+            page.get_by_text("Comparing A and B. Select a scenario to inspect its trials.", exact=True).wait_for()
             assert page.locator(".pick").count() == 8
             page.emulate_media(color_scheme="dark")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

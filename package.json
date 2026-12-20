@@ -11,10 +11,11 @@
     "verify": "node cli.js",
     "calibrate": "node calibrate.js",
     "prune": "node prune.js",
+    "gates": "node examples/gates.js",
     "evidence": "node examples/evidence.js",
     "examples": "node examples/check.js"
   },
-  "version": "4.1.0",
+  "version": "4.2.0",
   "license": "MIT",
   "description": "Local webhook failure lab with measured retry overlap and SQLite receiver examples",
   "repository": "github:ashutoshsitaula3/Replay"

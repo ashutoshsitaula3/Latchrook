@@ -1,0 +1,15 @@
+Count only · exit 0
+  Concurrent duplicates · 6 rounds · No duplicate observed in 6 overlapped rounds · relay overlap only
+  Overlapping retry · 6 rounds · No duplicate observed in 5 overlapped rounds · relay overlap only
+  ::warning title=Replay Concurrent duplicates::No duplicate observed in 6 overlapped rounds · relay overlap only
+Count only with strict timing · exit 2
+  Concurrent duplicates · 6 rounds · Inconclusive · missing evidence · relay overlap only
+  Overlapping retry · 6 rounds · Inconclusive · missing evidence · relay overlap only
+1 ms receiver · exit 0
+  Concurrent duplicates · 3 rounds · No duplicate observed in 3 overlapped rounds · receiver timing
+  Overlapping retry · 7 rounds · No duplicate observed in 3 overlapped rounds · receiver timing
+One process · exit 2
+  Concurrent duplicates · 60 rounds · Inconclusive · insufficient overlap · receiver timing
+  Overlapping retry · 60 rounds · Inconclusive · insufficient overlap · receiver timing
+Two processes · exit 1
+  Concurrent duplicates · 23 rounds · Duplicate found · receiver timing

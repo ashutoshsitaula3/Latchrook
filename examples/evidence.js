@@ -16,7 +16,7 @@ for (const [mode, relayOnly, expected] of [
   )
   try {
     const base = String((await once(server.stdout, 'data'))[0]).trim()
-    const cli = spawn(process.execPath, ['cli.js', base + '/orders', base + '/count'], {
+    const cli = spawn(process.execPath, ['cli.js', base + '/orders', base + '/count', '--rounds', '6'], {
       stdio: ['ignore', 'pipe', 'inherit'],
     })
     let output = ''

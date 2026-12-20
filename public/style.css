@@ -995,3 +995,43 @@ summary {
 .windowLine small:last-child {
   text-align: right;
 }
+#gateLab {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 16px 20px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+#gateLab summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+#gateLab p {
+  margin: 10px 0;
+}
+#gateTabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+#gateTabs button {
+  font-size: 13px;
+  white-space: normal;
+}
+#gateTabs [aria-pressed='true'] {
+  color: white;
+  background: #5739db;
+  border-color: #5739db;
+}
+#gateResult {
+  background: #9680ed12;
+  border-radius: 12px;
+  padding: 16px;
+}
+.gateRow {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid var(--line);
+  padding: 10px 0;
+}

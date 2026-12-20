@@ -581,3 +581,27 @@ else {
     if (!document.hidden && !$('#live').className) void refresh()
   }, 5000)
 }
+
+if (snapshot?.gates) {
+  const experiments = snapshot.gates
+  $('#gateLab').hidden = false
+  function selectGate(index) {
+    const run = experiments[index]
+    $('#gateTabs')
+      .querySelectorAll('button')
+      .forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
+    const outcome = ['No duplicate observed', 'Duplicate found', 'Inconclusive'][run.exit]
+    $('#gateResult').innerHTML = `<b>Exit ${run.exit} · ${outcome}</b>
+    <p>${run.strict ? 'Receiver timing required' : 'Relay evidence allowed'} · ${run.rounds === 'auto' ? 'Adaptive rounds' : run.rounds + ' rounds'} · ${run.targets} ${run.targets === 1 ? 'instance' : 'instances'}</p>
+    ${run.rows.map((row) => `<div class="gateRow"><strong>${esc(row.name)} · ${row.used} rounds</strong><span>${esc(row.label)}</span><small>${row.failed} failed · ${row.clear} no duplicate · ${row.na} N/A · ${row.unknown} inconclusive</small></div>`).join('')}
+    ${run.exit === 1 ? '<p>Testing stopped at the first confirmed failure.</p>' : ''}
+    ${!run.strict ? '<p>Warning · Relay timing cannot establish overlap inside the receiver.</p>' : ''}`
+  }
+  experiments.forEach((r, i) => {
+    const b = document.createElement('button')
+    b.textContent = r.name
+    b.onclick = () => selectGate(i)
+    $('#gateTabs').append(b)
+  })
+  selectGate(0)
+}

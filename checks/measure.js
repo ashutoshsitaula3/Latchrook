@@ -110,4 +110,5 @@ export async function measure(cells) {
   }
   await Promise.all(Array.from({ length: workers }, next))
 }
-if (import.meta.main) console.log(JSON.stringify(await cell(JSON.parse(process.argv[2]))))
+if (import.meta.main && !process.argv[2]) await (await import('./adaptive.js')).study()
+else if (import.meta.main) console.log(JSON.stringify(await cell(JSON.parse(process.argv[2]))))

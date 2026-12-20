@@ -27,6 +27,14 @@ export function timing(windows) {
   return { receiverOverlap, windowStatus: 'reported', windows }
 }
 
+export function probeTiming(observation, multiple) {
+  if (multiple && observation.windows !== undefined && observation.clock !== 'epoch-ms')
+    return { receiverOverlap: null, windowStatus: 'incompatible-clock' }
+  const result = timing(observation.windows)
+  if (result.windows && observation.clock === 'epoch-ms') result.clock = 'epoch-ms'
+  return result
+}
+
 export async function trial(config, kind, index, n = 0) {
   const external = kind === 'custom',
     script = scripts[index]
@@ -40,8 +48,19 @@ export async function trial(config, kind, index, n = 0) {
       })
   if (config.template && !config.template.includes('{{event_id}}'))
     throw Error('Include {{event_id}} in the body template')
-  const offset = script.offset ? (config.offset ?? offsets[n % 6]) : null
-  const steps = index === 2 ? Array(config.concurrency ?? levels[n % 3]).fill('parallel') : script.steps
+  const targets = config.targets ?? [config.target]
+  // Start auto with a spaced retry as a control, then concentrate on short offsets.
+  const autoOffset = [25, 0, 1, 2, 5, 10][n] ?? 0
+  const offset = script.offset
+    ? (config.offset ?? (config.rounds === 'auto' ? autoOffset : offsets[n % 6]))
+    : null
+  const steps =
+    index === 2
+      ? Array(
+          config.concurrency ??
+            (config.rounds === 'auto' && targets.length > 1 ? targets.length : levels[n % 3]),
+        ).fill('parallel')
+      : script.steps
   let seed = ((config.seed ?? 7) + n * 997 + index * 17) >>> 0
   const plans = steps.map((step, i) => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
@@ -51,7 +70,7 @@ export async function trial(config, kind, index, n = 0) {
       step,
       body,
       delay,
-      url: external ? localUrl(config.target) : shop + '/fixture',
+      url: external ? localUrl(targets[i % targets.length]) : shop + '/fixture',
       headers: external
         ? outgoing(config, id, body)
         : {
@@ -62,6 +81,7 @@ export async function trial(config, kind, index, n = 0) {
     }
   })
   const attempts = await exchange(plans, offset)
+  if (external && targets.length > 1) attempts.forEach((a, i) => (a.instance = 1 + (i % targets.length)))
   let observed = timing()
   let count = null,
     confirmedLost = false
@@ -79,7 +99,7 @@ export async function trial(config, kind, index, n = 0) {
       const res = await fetch(endpoint, opts)
       if (res.ok) {
         const observation = await res.json()
-        observed = timing(observation.windows)
+        observed = probeTiming(observation, targets.length > 1)
         const value = observation.count
         confirmedLost = value === 0 && observation.confirmedLost === true
         if (Number.isSafeInteger(value) && value >= 0) count = value
@@ -99,8 +119,9 @@ export async function trial(config, kind, index, n = 0) {
   // Receiver timing may disqualify a round, never rescue insufficient relay evidence.
   const overlap = relayOverlap && observed.receiverOverlap !== false
   const complete = attempts.every((a) => ok(a.receiver) && (a.step === 'drop' ? !a.sender : ok(a.sender)))
-  const qualified = count === 1 && complete && (!script.race || overlap)
-  const notApplicable = script.race && !overlap && complete && count === 1
+  const missingTiming = script.race && config.requireReceiverTiming && evidence === 'relay'
+  const qualified = !missingTiming && count === 1 && complete && (!script.race || overlap)
+  const notApplicable = !missingTiming && script.race && !overlap && complete && count === 1
   const signal = attempts.some((a) => !a.receiver)
     ? 'Incomplete responses'
     : new Set(attempts.map((a) => a.receiver)).size === 1
@@ -131,7 +152,7 @@ export async function trial(config, kind, index, n = 0) {
     overlap,
     count,
     signal,
-    reason,
+    reason: missingTiming && complete && count === 1 ? 'Receiver timing required.' : reason,
     confirmedLost,
     label:
       (confirmedLost
@@ -155,7 +176,13 @@ function sourceLabel(trials) {
       : n === trials.length
         ? 'receiver timing'
         : n + ' receiver timed, ' + (trials.length - n) + ' relay overlap only'
-  return source + (trials.some((t) => t.windowStatus === 'invalid') ? ' · invalid windows ignored' : '')
+  return (
+    source +
+    (trials.some((t) => t.windowStatus === 'incompatible-clock')
+      ? ' · incompatible clock, expected epoch-ms'
+      : '') +
+    (trials.some((t) => t.windowStatus === 'invalid') ? ' · invalid windows ignored' : '')
+  )
 }
 export function summarizeTrials(trials, race, minimum) {
   const n = (verdict) => trials.filter((t) => t.verdict === verdict).length
@@ -191,6 +218,7 @@ export function summarizeTrials(trials, race, minimum) {
     relayOverlapRounds: trials.filter((t) => t.relayOverlap).length,
     receiverOverlapRounds: trials.filter((t) => t.receiverOverlap).length,
     receiverTimedRounds: trials.filter((t) => t.receiverOverlap != null).length,
+    roundsUsed: trials.length,
     required,
     failed,
     lost,
@@ -206,19 +234,34 @@ export function resultCode(rows) {
   return rows.some((r) => r.failed) ? 1 : rows.some((r) => r.verdict !== 'pass') ? 2 : 0
 }
 export async function verify(config, kind = 'atomic') {
-  const rounds = config.rounds ?? 1
-  const minOverlapped = config.minOverlapped ?? Math.min(3, rounds)
-  if (!Number.isInteger(rounds) || rounds < 1 || rounds > 60) throw Error('Choose 1–60 rounds')
+  const auto = config.rounds === 'auto'
+  const limit = auto ? 60 : (config.rounds ?? 1)
+  const minOverlapped = config.minOverlapped ?? Math.min(3, limit)
+  if (!Number.isInteger(limit) || limit < 1 || limit > 60) throw Error('Choose 1–60 rounds or auto')
+  if (!Number.isInteger(minOverlapped) || minOverlapped < 1 || minOverlapped > limit)
+    throw Error('Invalid overlap minimum')
   const rows = []
-  for (let i = 0; i < scripts.length; i++) {
+  for (const [i, script] of scripts.entries()) {
     const trials = []
-    for (let n = 0; n < rounds; n++) trials.push(await trial(config, kind, i, n))
-    rows.push(summarizeTrials(trials, scripts[i].race, minOverlapped))
+    const max = auto && !script.race ? 1 : limit
+    let qualified = 0
+    for (let n = 0; n < max; n++) {
+      const t = await trial(config, kind, i, n)
+      trials.push(t)
+      if (t.verdict === 'pass') qualified++
+      if (auto && (t.verdict === 'fail' || qualified >= minOverlapped)) break
+    }
+    const row = summarizeTrials(trials, script.race, minOverlapped)
+    rows.push(row)
+    if (auto && row.failed) break
   }
   return {
     run: randomUUID(),
     kind,
-    rounds,
+    rounds: auto ? 'auto' : limit,
+    roundsUsed: rows.map((r) => r.roundsUsed),
+    requireReceiverTiming: !!config.requireReceiverTiming,
+    targetCount: config.targets?.length ?? 1,
     minOverlapped,
     at: Date.now(),
     seed: config.seed ?? 7,

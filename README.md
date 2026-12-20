@@ -1,4 +1,4 @@
-# Replay 4.1 · Webhook failure lab
+# Replay 4.2 · Webhook failure lab
 
 [![Integration tests](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml/badge.svg)](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml)
 
@@ -7,6 +7,42 @@ It records HTTP attempts, compares relay timing with receiver read-to-write inte
 Run it locally with Node.js 24 or explore the bundled offline demo. No runtime packages are required.
 
 [Recorded demo on GitHub Pages](https://ashutoshsitaula3.github.io/Replay/) · [Local test output](docs/test-output.txt)
+
+## Try the CI gate
+
+Run `npm run gates` from the project root with Node 24. In the offline preview, open **Verify → CLI walkthrough** for a recorded comparison. The command runs the actual CLI against disposable SQLite databases.
+
+1. Compare **Count only** with **Count only with strict timing**. Both use six rounds. A relay-only success emits a warning and can still exit 0. Use `--require-receiver-timing` to require receiver windows in every race trial. Missing, invalid or incompatible timing makes that trial inconclusive. A duplicate or confirmed loss always wins.
+2. Inspect **1 ms receiver**. The CLI uses `--rounds auto` by default. It runs one sequential and one lost-response control, then collects qualifying rounds independently in each race scenario. Each race stops at the required number or 60 trials. A confirmed failure stops the entire adaptive run. Missing evidence is retained even if later trials qualify. JSON lists `roundsUsed` in scenario order. Unreached scenarios are omitted.
+3. Compare **One process** and **Two processes**. The synchronous handler uses separate SQL statements to count and insert. A single event loop serializes the requests. Independent processes can both observe zero and insert into a shared SQLite table. Detection is probabilistic. No barrier or artificial delay is used in this fixture. Requests that found an existing order have a zero-length window because they skipped the insert.
+
+[Recorded command output](docs/gates.txt) · [Measured results](docs/adaptive.tsv)
+
+### Results from the included study
+
+Run `node checks/measure.js` to repeat the experiment. These are local synthetic results, sensitive to CPU load and scheduling.
+
+| Case | Observed results |
+| --- | --- |
+| Correct 1 ms handler | Exit 0 in 3/30 fixed six-round sessions and 100/100 adaptive sessions. The other 27 fixed runs were inconclusive. |
+| Synchronous paired requests | 0/400 duplicate trials on one process and 22/400 on two processes |
+| Synchronous adaptive runs | One process reached the 60-round cap with exit 2. Two processes produced 99 failures and 1 inconclusive session out of 100. |
+| Zero-gap stale handler without timing | Exit 0 in 2/100 sequential sessions and 67/100 sessions at parallelism four, all using six fixed rounds. Strict mode returned exit 2 in all 10 control sessions. |
+
+A paired trial is one event. An adaptive session can test many events before finding a duplicate. The session detection fraction is not an estimate of how often a production order would duplicate.
+
+### Run against multiple instances
+
+Start `node examples/receiver.js sync-two-instance` in one terminal. Copy the two printed base URLs into shell variables A and B in a second terminal. Then run the following from the repository root.
+
+```sh
+node cli.js --target "$A/orders" --target "$B/orders" --probe "$A/count" \
+  --rounds auto --require-receiver-timing --annotations
+```
+
+Use a single probe that counts committed effects across **all** targets for the event. For multiple targets it must return a common clock declaration, for example `{"count":1,"clock":"epoch-ms","windows":[[1700000000000,1700000000001],[1700000000002,1700000000003]]}`. Use a shared epoch timebase such as `performance.timeOrigin + performance.now()` on one host. Raw `performance.now()` values from different processes are incomparable. Omit windows when clocks cannot be reconciled. The probe is responsible for combining compatible intervals. Replay rejects missing or inconsistent clock declarations on multi-target windows but cannot independently detect skew or dishonest data.
+
+Requests rotate through the targets within each trial, starting at the first. Attempt records use one-based instance numbers. Auto parallel batches default to one request per target for multiple targets. Single-target and fixed batches cycle through 6, 2 and 20. Auto retry offsets start at 25 ms as a spaced control, then use 0, 1, 2, 5 and 10 ms followed by zero-delay attempts. Explicit offset and concurrency overrides take precedence. Use a fixed round count for reproducible request budgets or to run every scenario after a failure. The dashboard continues to use fixed rounds.
 
 ## Can two requests overlap without exercising a race?
 
@@ -110,10 +146,12 @@ Adapt the query to count actual committed effects. Counting incoming attempts or
 | CLI option | Meaning |
 | --- | --- |
 | --init | Write a starter lab.private.json or specify an unused --config path |
-| --min-overlapped | Minimum informative overlapped rounds per race scenario, default 3. Config key minOverlapped |
+| --target and --probe | Repeat --target for up to 20 loopback URLs. One aggregate probe. Config keys targets and probe |
+| --require-receiver-timing | Make missing receiver evidence inconclusive. Config key requireReceiverTiming (boolean) |
+| --min-overlapped | Minimum qualifying race rounds, default min(3, round limit). Config key minOverlapped |
 | --junit | Write a JUnit XML report to an unused file |
 | --annotations | Emit GitHub Actions annotations on stderr and keep JSON on stdout |
-| --rounds | 1–60 per scenario, default 6 |
+| --rounds | auto (default) or 1–60 per scenario |
 | --concurrency and --offset | Override the parallel count (2–20) and retry offset (0–1000 ms) |
 | --delay and --seed | Maximum seeded forwarding delay (0–50 ms) and unsigned 32-bit seed |
 | --header | Repeatable custom header, for example `--header 'X-Test: checkout'` |
@@ -137,7 +175,7 @@ Example configuration for a local test receiver:
 }
 ```
 
-Save it as `lab.private.json` and run `npm run --silent verify -- --config lab.private.json`. A configuration may also specify bodyFile, secret, concurrency and offset. JSON reports omit configured headers, raw request bodies and secrets. Exit 1 means an observed duplicate or confirmed loss. Exit 2 means missing evidence, insufficient overlaps or a configuration error. Exit 0 requires no failures, no unresolved evidence and at least three informative overlaps per race scenario by default. A failure takes priority over missing evidence. If running only two rounds, use `--min-overlapped 2` explicitly. The dashboard and HTTP API scale the default down to one for a one-round diagnostic.
+Save it as `lab.private.json` and run `npm run --silent verify -- --config lab.private.json`. A configuration may also specify bodyFile, secret, concurrency and offset. JSON reports omit configured headers, raw request bodies and secrets. Exit 1 means an observed duplicate or confirmed loss. Exit 2 means missing evidence, insufficient overlaps or a configuration error. Exit 0 requires no failures, no unresolved evidence and at least three informative overlaps per race scenario by default. A failure takes priority over missing evidence. Fixed runs shorter than three rounds use the round count as their default threshold. The dashboard and HTTP API scale the default down to one for a one-round diagnostic.
 
 ```sh
 node cli.js --init
@@ -190,15 +228,19 @@ Run one application per DATA_DIR, default data/. Stop before upgrading and back 
 | Overlap thresholds, live pruning refusal, JUnit and CLI initialization | `node --test release.test.js` |
 | Delivery retries, one saved order, lease recovery, shared relay | `node --test replay.test.js` |
 | Four processes claim 2,000 jobs once, schema upgrade, pruning, signatures and CLI exits | `npm test` |
-| Duplicate detection by latency, false positives and inconclusive rounds | `CELL_WORKERS=6 npm run --silent calibrate` and calibration.tsv |
+| Duplicate detection by latency, false positives and inconclusive rounds | `CELL_WORKERS=7 npm run --silent calibrate` and calibration.tsv |
 | Child process study and forced overlap | `node checks/overlap-study.js` and docs/overlap-study.tsv |
 | Receiver timing validation and fallback labels | `node --test timing.test.js` |
+| Strict timing, early stop and multiple targets | `node --test adaptive.test.js` and `npm run gates` |
+| Paired trials and adaptive CLI policy | `node checks/measure.js` and docs/adaptive.tsv |
 | Four-case terminal walkthrough | `npm run --silent evidence` and docs/evidence.txt |
 | Dashboard API response times for 500 events and 500 orders | `node overview-bench.js` and overview-results.json |
 | Live and offline scenarios, history, filters and exports | `python checks/browser.py` and `python checks/preview.py` |
 | Regenerate the offline demo from fresh synthetic fixtures | `npm run capture` |
 | Container start and overview endpoint | See the container smoke step in .github/workflows/test.yml |
 | Static demo | `npm run capture` then `python checks/preview.py`. The deploy job uploads only site/index.html |
+
+The adaptive study uses the same Verify engine as the CLI. Lines beginning with # count individual paired trials. Exit columns count entire sessions. The 1 ms case is a configured timer, not a guaranteed runtime. The worker uses a fresh event for each trial. Compare results on your hardware before setting a CI policy.
 
 Each calibration cell runs 100 six-round Verify sessions. Each measurement worker talks to its own child process running a SQLite receiver. The parallelRuns column records simultaneous sessions within that worker. CELL_WORKERS sets independent concurrent cells (default 4). Use CELL_WORKERS=1 to reduce contention. Rows appear in completion order. The included runs shared the host with other checks. Timing outcomes can change between runs.
 
