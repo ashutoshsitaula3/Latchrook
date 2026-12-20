@@ -1,44 +1,46 @@
-> replay-workbench@4.0.0 test
+> replay-workbench@4.1.0 test
 > node --test --test-concurrency=1
 
-✔ minimum overlap never hides missing evidence (5.511157ms)
-✔ live server blocks destructive pruning and releases its lock (2034.721615ms)
-✔ CLI init, validation, JUnit and annotations (1618.498472ms)
-✔ 5 ms stale read exits 1, 5 ms unique index exits 0, crashed claim exits 1 (3863.322418ms)
-✔ serves dashboard and scripts (754.91823ms)
-✔ lost acknowledgement commits once and retries via HTTP (756.832376ms)
-✔ twenty concurrent manual replays and an automatic retry save one order (419.421546ms)
-✔ repeated order ID with different event ID detects conflicts (232.624358ms)
-✔ reject follows retry policy (76.791686ms)
-✔ offline follows retry policy (838.441095ms)
-✔ flaky follows retry policy (146.71012ms)
-✔ custom endpoint receives the event ID as its idempotency key (69.340837ms)
-✔ malformed orders, unknown IDs and private route are rejected (13.154192ms)
-✔ reopens queue after interruption and ignores stale completion (10.143289ms)
-✔ a recovery job preserves the dead letter and succeeds on a restored shop (729.569624ms)
-✔ 100 jobs, one dropped response, 101 matched attempts and one order (1370.849594ms)
-✔ burst size must match an allowed preset (10.746084ms)
-✔ stream announces state changes after connection (94.024448ms)
-✔ legacy receipts survive the schema upgrade without fabricated links (20.586564ms)
-✔ event reports omit local endpoint configuration (90.574044ms)
-✔ Verify identifies the deliberate race and distinguishes no evidence (1336.489801ms)
-✔ same API key returns one event even across parallel submissions (30.377514ms)
-✔ retries respect configured jitter, limits and expiry (3.955705ms)
-✔ signed internal envelopes bind body, scenario and time (1.114062ms)
-✔ worker releases slots even if all finish calls throw (24.84327ms)
-✔ CLI reads counts from a local probe and sends one ID per scenario (736.794714ms)
-✔ burst and demo retain the original response when resubmitted (12.19003ms)
-✔ shared SQLite fixture, stored evidence and trial history (1978.661545ms)
-✔ a completed Verify run is reused for the same request key (569.808765ms)
-✔ four processes claim 2,000 jobs once each (1465.847307ms)
-✔ upgrades v3, expires keys and prunes only old completed records (525.442494ms)
-✔ body format, test signature presets and loopback restrictions (4.801369ms)
-✔ CLI custom config, exit codes 0 and 2, seeded timing and unique rounds (2625.648544ms)
-ℹ tests 33
+✔ minimum overlap never hides missing evidence (1.975916ms)
+✔ live server blocks destructive pruning and releases its lock (1053.752807ms)
+✔ CLI init, validation, JUnit and annotations (2090.25835ms)
+✔ 5 ms stale read exits 1, 16 ms unique index exits 0, crashed claim exits 1 (3926.532572ms)
+✔ serves dashboard and scripts (747.145596ms)
+✔ lost acknowledgement commits once and retries via HTTP (558.763483ms)
+✔ twenty concurrent manual replays and an automatic retry save one order (334.414653ms)
+✔ repeated order ID with different event ID detects conflicts (213.240723ms)
+✔ reject follows retry policy (68.283387ms)
+✔ offline follows retry policy (768.688049ms)
+✔ flaky follows retry policy (143.971115ms)
+✔ custom endpoint receives the event ID as its idempotency key (71.405732ms)
+✔ malformed orders, unknown IDs and private route are rejected (10.881987ms)
+✔ reopens queue after interruption and ignores stale completion (7.223688ms)
+✔ a recovery job preserves the dead letter and succeeds on a restored shop (800.147077ms)
+✔ 100 jobs, one dropped response, 101 matched attempts and one order (1387.592555ms)
+✔ burst size must match an allowed preset (10.754164ms)
+✔ stream announces state changes after connection (73.98045ms)
+✔ legacy receipts survive the schema upgrade without fabricated links (8.770445ms)
+✔ event reports omit local endpoint configuration (73.438474ms)
+✔ Verify identifies the deliberate race and distinguishes no evidence (1195.770478ms)
+✔ same API key returns one event even across parallel submissions (14.633235ms)
+✔ retries respect configured jitter, limits and expiry (5.123167ms)
+✔ signed internal envelopes bind body, scenario and time (2.23172ms)
+✔ worker releases slots even if all finish calls throw (11.336323ms)
+✔ CLI reads counts from a local probe and sends one ID per scenario (850.594315ms)
+✔ burst and demo retain the original response when resubmitted (19.938293ms)
+✔ shared SQLite fixture, stored evidence and trial history (1727.999534ms)
+✔ a completed Verify run is reused for the same request key (539.383191ms)
+✔ receiver clock requires positive intersection between two valid intervals (2.994674ms)
+✔ receiver windows qualify or veto a race, with explicit fallback for malformed probes (1553.651093ms)
+✔ four processes claim 2,000 jobs once each (855.200191ms)
+✔ upgrades v3, expires keys and prunes only old completed records (276.726242ms)
+✔ body format, test signature presets and loopback restrictions (4.817617ms)
+✔ CLI custom config, exit codes 0 and 2, seeded timing and unique rounds (2170.696343ms)
+ℹ tests 35
 ℹ suites 0
-ℹ pass 33
+ℹ pass 35
 ℹ fail 0
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 23357.909466
+ℹ duration_ms 22616.203032

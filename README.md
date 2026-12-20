@@ -1,12 +1,25 @@
-# Replay 4 · Webhook failure lab
+# Replay 4.1 · Webhook failure lab
 
 [![Integration tests](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml/badge.svg)](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml)
 
 Replay tests whether a webhook receiver creates extra orders or loses work when deliveries repeat.
-It records HTTP attempts, measures overlap at a local relay and checks committed effects through a count endpoint.
+It records HTTP attempts, compares relay timing with receiver read-to-write intervals and checks committed effects through a count endpoint.
 Run it locally with Node.js 24 or explore the bundled offline demo. No runtime packages are required.
 
 [Recorded demo on GitHub Pages](https://ashutoshsitaula3.github.io/Replay/) · [Local test output](docs/test-output.txt)
+
+## Can two requests overlap without exercising a race?
+
+Yes. Run `npm run evidence` on Node 24. The first two cases send the same workload to a receiver that yields only to a microtask. The network requests can overlap while every database operation runs sequentially. The next two cases hold the writes until no new request for that ID has arrived for 12 ms. This gives multiple handlers time to read the same state before writing.
+
+| Case | What to inspect |
+| --- | --- |
+| stale-latent --relay-only | The count probe omits timings. Exit 0 or 2 depends on scheduling. |
+| stale-latent | Receiver intervals are disjoint. The race rounds cannot support exit 0. |
+| stale-barrier | Multiple handlers can act on the same stale read. Look for extra orders and exit 1. |
+| correct-barrier | The SQLite unique index guards the write. Expect exit 0 when the overlap threshold is met. |
+
+[Example output](docs/evidence.txt) · [Separate-process study](docs/overlap-study.tsv) · [Calibration](calibration.tsv)
 
 ## Three SQLite receivers, one test
 
@@ -15,9 +28,9 @@ npm run --silent examples
 ```
 
 ```text
-naive | exit 1 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | Duplicate found | Duplicate found
-unique | exit 0 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds | No duplicate observed in 5 overlapped rounds
-claim-first | exit 1 | Lost work confirmed | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds | No duplicate observed in 4 overlapped rounds
+naive | exit 1 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | Duplicate found · receiver timing | Duplicate found · receiver timing
+unique | exit 0 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds · receiver timing | No duplicate observed in 5 overlapped rounds · receiver timing
+claim-first | exit 1 | Lost work confirmed | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds · relay overlap only | No duplicate observed in 4 overlapped rounds · relay overlap only
 ```
 
 These are sample results. Timing and overlap counts vary by machine. The example runner checks expected failures and exits successfully when all three receivers behave as expected.
@@ -46,11 +59,19 @@ Open **Replay-Preview.html** in your browser for a recorded session. It contains
 Six rounds send 92 synthetic POSTs per receiver. The overlapping retry is scheduled proactively. It can go out before the first response arrives. The actual times are measured, including local scheduling overhead. A seeded delay is added before forwarding when selected. The seed controls delays, not OS scheduling or event IDs.
 
 - **Duplicate found** means the probe saw more than one effect for a fresh ID. This takes precedence even if the HTTP requests failed.
-- **No duplicate observed** requires one measured effect, expected sender outcomes and successful upstream responses. Race scenarios require measured overlap at the relay. This does not prove concurrent execution inside a receiver or rule out latent bugs.
+- **No duplicate observed** requires one measured effect, expected sender outcomes and successful upstream responses. Race scenarios require relay overlap. When the probe reports valid windows, at least two receiver windows must also overlap. Neither observation establishes correctness for future requests.
 - **Not applicable** means the race round had one measured effect and the expected responses, but the intervals did not overlap. Such rounds do not count toward the threshold.
 - **Inconclusive** includes missing counts, an unconfirmed zero, missing responses and insufficient measured overlap. A missing observation is not excused by non-overlap.
 - **Lost work confirmed** requires an explicit trusted probe result with `{"count":0,"confirmedLost":true}`. Only use this optional flag with independent evidence of a terminal loss. A lagging count alone is insufficient.
-- The timeline shows elapsed milliseconds for the sender, time inside the relay before forwarding, and the upstream round trip until response headers arrive. Overlap is the common intersection of all upstream intervals. Connection setup and upstream queueing can overlap even when handler execution does not. A count is sampled once after the relay settles. Delayed writes can escape detection.
+- The timeline shows elapsed milliseconds for the sender, time inside the relay before forwarding, and the upstream round trip until response headers arrive. Relay overlap is the common intersection of all upstream intervals. Connection setup and upstream queueing can overlap even when handler execution does not. A count is sampled once after the relay settles. Delayed writes can escape detection.
+
+### Adding timing to a probe
+
+A probe can return `{"count":1,"windows":[[10,25],[12,27]]}` for one event. Record each interval from immediately before reading state to immediately after the write decision. Use one monotonic clock in milliseconds. The array accepts at most 64 pairs of finite numbers with start ≤ end. Reporting order is irrelevant. At least two intervals must intersect for a positive duration. Empty and singleton arrays provide no overlap. Never merge timestamps across unsynchronized processes.
+
+A trial reports `relayOverlap`, `receiverOverlap` (true, false or null), `evidence` (receiver or relay), and `windowStatus`. Absent or invalid windows fall back to **relay overlap only**. Malformed values are discarded and flagged. A summary with both sources is marked mixed. In the dashboard, open **Verify → Concurrent duplicates → Stale read → Read-to-write intervals**, then compare **Two processes**, which intentionally uses relay evidence alone.
+
+A relay can see simultaneous requests while the receiver serializes them. Probe counts, intervals and loss confirmations are supplied by the receiver and depend on accurate instrumentation. Even intersecting windows do not prove both requests observed the same state. Missing counts and bad responses remain inconclusive unless a failure was directly reported. Old saved reports keep their original labels.
 
 ## SQLite examples
 
@@ -59,10 +80,10 @@ Run `node examples/receiver.js naive`, `node examples/receiver.js unique` or `no
 | Receiver | Behavior | Expected CLI exit |
 | --- | --- | --- |
 | naive | Reads before a 5 ms async gap, then inserts without a unique constraint | 1 for duplicates |
-| unique | Lets SQLite enforce one row per event with a unique index | 0 with sufficient measured overlap |
+| unique | Waits 16 ms and lets SQLite enforce one row per event with a unique index | 0 with sufficient measured overlap |
 | claim-first | A child process persists the first claim and exits with code 17 before writing an order. The surviving receiver suppresses the retry and its probe confirms that specific loss | 1 for lost work |
 
-The last example induces one crash per server start. Restart it to repeat that scenario. All three use real SQLite writes and synthetic data. The 5 ms delay makes the scheduling window easier to observe.
+The last example induces one crash per server start. Restart it to repeat that scenario. All three use real SQLite writes and synthetic data. The 16 ms unique fixture targets the first five retry offsets. The default minimum remains three informative race rounds.
 
 ## Try the CLI
 
@@ -169,18 +190,23 @@ Run one application per DATA_DIR, default data/. Stop before upgrading and back 
 | Overlap thresholds, live pruning refusal, JUnit and CLI initialization | `node --test release.test.js` |
 | Delivery retries, one saved order, lease recovery, shared relay | `node --test replay.test.js` |
 | Four processes claim 2,000 jobs once, schema upgrade, pruning, signatures and CLI exits | `npm test` |
-| Duplicate detection by latency, false positives and inconclusive rounds | `npm run --silent calibrate` and calibration.tsv |
+| Duplicate detection by latency, false positives and inconclusive rounds | `CELL_WORKERS=6 npm run --silent calibrate` and calibration.tsv |
+| Child process study and forced overlap | `node checks/overlap-study.js` and docs/overlap-study.tsv |
+| Receiver timing validation and fallback labels | `node --test timing.test.js` |
+| Four-case terminal walkthrough | `npm run --silent evidence` and docs/evidence.txt |
 | Dashboard API response times for 500 events and 500 orders | `node overview-bench.js` and overview-results.json |
 | Live and offline scenarios, history, filters and exports | `python checks/browser.py` and `python checks/preview.py` |
 | Regenerate the offline demo from fresh synthetic fixtures | `npm run capture` |
 | Container start and overview endpoint | See the container smoke step in .github/workflows/test.yml |
 | Static demo | `npm run capture` then `python checks/preview.py`. The deploy job uploads only site/index.html |
 
-Calibration runs 100 full Verify sessions per cell, four sessions at a time on a shared Node event loop. Each session exercises four scenarios over six rounds. The in-memory stale-read and check-at-write controls use delays of 0, 1, 3, 10 and 30 ms. The zero-delay case yields to a microtask. A lagging probe returns a stale zero. A separate audit control records a row for every attempt and only counts business effects in the probe. These illustrative controls cannot estimate a real service's production error rate.
+Each calibration cell runs 100 six-round Verify sessions. Each measurement worker talks to its own child process running a SQLite receiver. The parallelRuns column records simultaneous sessions within that worker. CELL_WORKERS sets independent concurrent cells (default 4). Use CELL_WORKERS=1 to reduce contention. Rows appear in completion order. The included runs shared the host with other checks. Timing outcomes can change between runs.
 
-The first line of calibration.tsv is JSON machine metadata. Subsequent lines are tab-separated. `detected`, `noDuplicate` and `inconclusive` count runs. `falseAssurance` counts stale-handler runs with exit 0 even though the code contains a latent race. `falsePositives` counts control runs incorrectly flagged as failures. `concurrentHits` and `retryHits` count sessions that detected a duplicate in each scenario. `naRounds` and `staleNoDuplicateRounds` count individual race rounds. Detection rate uses all 100 sessions in each row.
+The JSON first line records machine and run metadata. Read the remaining lines as TSV. The ms column is the configured gap before writing, excluding the quiet period. The lagging probe returns zero. The audit receiver counts business effects separately from audit rows. These synthetic cases cannot predict production failure rates.
 
-In the included run, the stale receiver at zero delay returned exit 0 in 75 of 100 sessions. A relay can see overlapping requests even when the receiver finishes one write before reading the next event. Treat exit 0 as a description of the observed attempts, never a guarantee of future behavior.
+- `detected`, `noDuplicate` and `inconclusive` count exit 1, 0 and 2 sessions. Detection rate uses all sessions. `falseAssurance` counts exit 0 sessions for deliberately stale receivers. `falsePositives` counts exit 1 for controls.
+- `relayOverlapRounds` counts common relay intersections. `receiverOverlapRounds` counts any overlapping pair among `receiverTimedRounds`. `overstatedRounds` counts only relay-positive rounds with a known negative receiver observation. Missing windows are excluded.
+- `naRounds`, `unknownRounds` and `staleNoDuplicateRounds` count race rounds. `concurrentHits` and `retryHits` count sessions with a failure in that scenario. `retryExactlyThree` counts sessions with exactly three qualifying timing overlaps in the retry scenario.
 
 The overview measurement times sequential HTTP fetches through JSON decoding after ten warmups. These are local experiments, not production benchmarks.
 

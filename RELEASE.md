@@ -1,3 +1,12 @@
+# Replay v4.1.0
+
+Run `npm run evidence` for a side-by-side demonstration of network overlap, receiver overlap, duplicate orders and a database-enforced unique write.
+
+- Verify accepts optional receiver intervals and identifies relay-only evidence. Valid disjoint windows disqualify a successful race round. Existing exit codes and minimum thresholds are preserved.
+- The dashboard displays both measurements and expandable receiver intervals. Reports, CLI annotations and JUnit include evidence labels.
+- SQLite fixtures include a zero-delay stale read and two receivers with a 12 ms quiet period. Separate-process experiments record both concurrency levels and timing disagreements.
+- The extended probe is optional. Historical reports are unchanged. Receiver timing and loss confirmation are self-reported. Treat the results as evidence about the observed workload only.
+
 # Replay v4.0.0
 
 This release adds repeated webhook verification, controlled retry offsets and an interactive local receiver comparison.

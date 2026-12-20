@@ -8,6 +8,7 @@ process.once('message', ({ dir, secret }) => {
   const r = openReceiver(dir + '/shop.sqlite')
   // Isolate diagnostic fixtures from real dashboard orders.
   r.db.exec('CREATE TEMP TABLE effects(event TEXT, kind TEXT)')
+  const windows = new Map()
   const server = createServer(async (req, res) => {
     try {
       if (req.method !== 'POST' || req.headers.origin) return res.writeHead(403).end()
@@ -27,9 +28,13 @@ process.once('message', ({ dir, secret }) => {
       if (req.url === '/probe') {
         if (mode === 'shared')
           return send(200, r.one('SELECT count(*) count FROM shared_effects WHERE event=?', id))
-        return send(200, r.one('SELECT count(*) count FROM effects WHERE event=?', id))
+        const observation = r.one('SELECT count(*) count FROM effects WHERE event=?', id)
+        send(200, { ...observation, windows: windows.get(id) })
+        windows.delete(id)
+        return
       }
       if (req.url === '/fixture') {
+        const start = performance.now()
         const exists = r.one('SELECT 1 FROM effects WHERE event=?', id)
         // Deliberately split read and write to expose a concurrent check-then-act bug.
         await wait(80)
@@ -44,13 +49,21 @@ process.once('message', ({ dir, secret }) => {
             id,
           )
         }
+        // Shared workers have different clock origins. Never combine their timestamps.
+        if (mode !== 'shared') {
+          const end = performance.now()
+          if (!windows.has(id)) {
+            if (windows.size >= 512) windows.delete(windows.keys().next().value)
+            windows.set(id, [])
+          }
+          windows.get(id).push([start, end])
+        }
         return send(200, { ok: true })
       }
       if (req.url !== '/shop') return res.writeHead(404).end()
       const receipt = r.receive(id, data, mode, req.headers['x-attempt'])
       send(
-        { Created: 201, Unavailable: 503, Rejected: 422, 'Conflicting order': 409 }[receipt.outcome] ||
-          200,
+        { Created: 201, Unavailable: 503, Rejected: 422, 'Conflicting order': 409 }[receipt.outcome] || 200,
         receipt,
       )
     } catch {

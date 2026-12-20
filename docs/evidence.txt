@@ -1,0 +1,24 @@
+
+stale-latent · exit 2
+  Concurrent duplicates · No duplicate observed in 6 overlapped rounds · relay overlap only
+  Relay 6/6 · Receiver unavailable · N/A 0
+  Overlapping retry · Inconclusive · insufficient overlap · relay overlap only
+  Relay 1/6 · Receiver unavailable · N/A 5
+
+stale-latent · exit 2
+  Concurrent duplicates · Inconclusive · insufficient overlap · receiver timing
+  Relay 6/6 · Receiver 0/6 · N/A 6
+  Overlapping retry · Inconclusive · insufficient overlap · receiver timing
+  Relay 1/6 · Receiver 0/6 · N/A 6
+
+stale-barrier · exit 1
+  Concurrent duplicates · Duplicate found · receiver timing
+  Relay 6/6 · Receiver 6/6 · N/A 0
+  Overlapping retry · Duplicate found · receiver timing
+  Relay 5/6 · Receiver 5/6 · N/A 1
+
+correct-barrier · exit 0
+  Concurrent duplicates · No duplicate observed in 6 overlapped rounds · receiver timing
+  Relay 6/6 · Receiver 6/6 · N/A 0
+  Overlapping retry · No duplicate observed in 4 overlapped rounds · receiver timing
+  Relay 5/6 · Receiver 4/6 · N/A 2

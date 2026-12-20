@@ -1,14 +1,26 @@
-{"timestamp":"2026-12-20T15:43:26.601Z","node":"v24.24.0","platform":"linux","arch":"x64","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","cores":9,"N":100,"rounds":6,"minOverlapped":3,"parallelRuns":4}
-handler	ms	N	detected	noDuplicate	inconclusive	falseAssurance	falsePositives	concurrentHits	retryHits	naRounds	staleNoDuplicateRounds	rate
-correct	0	100	0	66	34	0	0	0	0	318	0	0.0%
-stale	0	100	0	75	25	75	0	0	0	307	893	0.0%
-correct	1	100	0	89	11	0	0	0	0	278	0	0.0%
-stale	1	100	100	0	0	0	0	100	71	258	227	100.0%
-correct	3	100	0	97	3	0	0	0	0	264	0	0.0%
-stale	3	100	100	0	0	0	0	100	100	249	25	100.0%
-correct	10	100	0	100	0	0	0	0	0	124	0	0.0%
-stale	10	100	100	0	0	0	0	100	100	144	8	100.0%
-correct	30	100	0	100	0	0	0	0	0	4	0	0.0%
-stale	30	100	100	0	0	0	0	100	100	0	0	100.0%
-lagging	5	100	0	0	100	0	0	0	0	0	0	0.0%
-audit	5	100	0	100	0	0	0	0	0	218	0	0.0%
+{"timestamp":"2026-12-20T21:43:29.582Z","node":"v24.24.0","platform":"linux","arch":"x64","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","cores":9,"rounds":6,"minOverlapped":3,"cellWorkers":6,"receiver":"child SQLite","quietMs":12}
+handler	ms	parallelRuns	N	evidence	detected	noDuplicate	inconclusive	falseAssurance	falsePositives	concurrentHits	retryHits	naRounds	unknownRounds	staleNoDuplicateRounds	raceRounds	relayOverlapRounds	receiverTimedRounds	receiverOverlapRounds	overstatedRounds	retryExactlyThree	rate
+correct	3	1	100	receiver	0	85	15	0	0	0	0	301	0	0	1200	919	1200	899	20	69	0.0%
+stale	3	1	100	receiver	100	0	0	0	0	100	100	294	0	1	1200	934	1200	906	28	62	100.0%
+correct	10	1	100	receiver	0	100	0	0	0	0	0	141	0	0	1200	1079	1200	1059	20	1	0.0%
+stale	10	1	100	receiver	100	0	0	0	0	100	100	146	0	0	1200	1074	1200	1054	20	3	100.0%
+stale	1	1	100	receiver	100	0	0	0	0	100	97	428	0	21	1200	846	1200	772	74	12	100.0%
+correct	1	1	100	receiver	0	17	83	0	0	0	0	429	0	0	1200	828	1200	771	57	15	0.0%
+correct	0	1	100	receiver	0	0	100	0	0	0	0	1200	0	0	1200	748	1200	0	748	0	0.0%
+stale	0	1	100	receiver	0	0	100	0	0	0	0	1200	0	0	1200	768	1200	0	768	0	0.0%
+lagging	5	1	100	receiver	0	0	100	0	0	0	0	0	1200	0	1200	984	1200	961	23	40	0.0%
+audit	5	1	100	receiver	0	98	2	0	0	0	0	240	0	0	1200	985	1200	960	25	36	0.0%
+correct	30	4	100	receiver	0	100	0	0	0	0	0	7	0	0	1200	1196	1200	1193	3	0	0.0%
+stale	30	4	100	receiver	100	0	0	0	0	100	100	8	0	0	1200	1196	1200	1192	4	0	100.0%
+correct	30	1	100	receiver	0	100	0	0	0	0	0	2	0	0	1200	1198	1200	1198	0	0	0.0%
+stale	30	1	100	receiver	100	0	0	0	0	100	100	6	0	0	1200	1197	1200	1194	3	0	100.0%
+stale	10	4	100	receiver	100	0	0	0	0	100	100	145	0	0	1200	1083	1200	1055	28	6	100.0%
+correct	10	4	100	receiver	0	100	0	0	0	0	0	131	0	0	1200	1088	1200	1069	19	3	0.0%
+stale	3	4	100	receiver	100	0	0	0	0	100	99	288	0	0	1200	994	1200	912	82	38	100.0%
+correct	3	4	100	receiver	0	67	33	0	0	0	0	300	0	0	1200	981	1200	900	81	27	0.0%
+stale	1	4	100	receiver	100	0	0	0	0	100	96	404	0	7	1200	961	1200	796	165	23	100.0%
+correct	1	4	100	receiver	0	27	73	0	0	0	0	421	0	0	1200	963	1200	779	184	20	0.0%
+correct	0	4	100	receiver	0	0	100	0	0	0	0	1200	0	0	1200	879	1200	0	879	0	0.0%
+stale	0	4	100	receiver	0	0	100	0	0	0	0	1200	0	0	1200	868	1200	0	868	0	0.0%
+lagging	5	4	100	receiver	0	0	100	0	0	0	0	0	1200	0	1200	983	1200	940	43	35	0.0%
+audit	5	4	100	receiver	0	88	12	0	0	0	0	254	0	0	1200	997	1200	946	51	34	0.0%

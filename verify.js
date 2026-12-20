@@ -12,6 +12,21 @@ const offsets = [0, 1, 2, 5, 10, 25],
   levels = [6, 2, 20]
 const ok = (n) => n >= 200 && n < 300
 
+// Compare intervals only within one receiver clock. Touching endpoints do not overlap.
+export function timing(windows) {
+  if (windows === undefined) return { receiverOverlap: null, windowStatus: 'absent' }
+  if (
+    !Array.isArray(windows) ||
+    windows.length > 64 ||
+    !windows.every((w) => Array.isArray(w) && w.length === 2 && w.every(Number.isFinite) && w[0] <= w[1])
+  )
+    return { receiverOverlap: null, windowStatus: 'invalid' }
+  const receiverOverlap = windows.some(([a, b], i) =>
+    windows.slice(i + 1).some(([c, d]) => Math.max(a, c) < Math.min(b, d)),
+  )
+  return { receiverOverlap, windowStatus: 'reported', windows }
+}
+
 export async function trial(config, kind, index, n = 0) {
   const external = kind === 'custom',
     script = scripts[index]
@@ -47,6 +62,7 @@ export async function trial(config, kind, index, n = 0) {
     }
   })
   const attempts = await exchange(plans, offset)
+  let observed = timing()
   let count = null,
     confirmedLost = false
   if (!external || config.probe) {
@@ -63,6 +79,7 @@ export async function trial(config, kind, index, n = 0) {
       const res = await fetch(endpoint, opts)
       if (res.ok) {
         const observation = await res.json()
+        observed = timing(observation.windows)
         const value = observation.count
         confirmedLost = value === 0 && observation.confirmedLost === true
         if (Number.isSafeInteger(value) && value >= 0) count = value
@@ -77,11 +94,12 @@ export async function trial(config, kind, index, n = 0) {
         1000,
     ) / 1000,
   )
-  const overlap = overlapMs > 0
-  const complete = attempts.every(
-    (a) => ok(a.receiver) && (a.step === 'drop' ? !a.sender : ok(a.sender)),
-  )
-  const evidence = count === 1 && complete && (!script.race || overlap)
+  const relayOverlap = overlapMs > 0
+  const evidence = observed.receiverOverlap === null ? 'relay' : 'receiver'
+  // Receiver timing may disqualify a round, never rescue insufficient relay evidence.
+  const overlap = relayOverlap && observed.receiverOverlap !== false
+  const complete = attempts.every((a) => ok(a.receiver) && (a.step === 'drop' ? !a.sender : ok(a.sender)))
+  const qualified = count === 1 && complete && (!script.race || overlap)
   const notApplicable = script.race && !overlap && complete && count === 1
   const signal = attempts.some((a) => !a.receiver)
     ? 'Incomplete responses'
@@ -106,26 +124,39 @@ export async function trial(config, kind, index, n = 0) {
     name: script.name,
     attempts,
     offset,
+    ...observed,
+    evidence,
+    relayOverlap,
     overlapMs,
     overlap,
     count,
     signal,
     reason,
     confirmedLost,
-    label: confirmedLost
-      ? 'Lost work confirmed'
-      : count > 1
-        ? 'Duplicate found'
-        : evidence
-          ? 'No duplicate observed'
-          : notApplicable
-            ? 'Not applicable'
-            : 'Inconclusive',
-    verdict:
-      count > 1 || confirmedLost ? 'fail' : evidence ? 'pass' : notApplicable ? 'na' : 'inconclusive',
+    label:
+      (confirmedLost
+        ? 'Lost work confirmed'
+        : count > 1
+          ? 'Duplicate found'
+          : qualified
+            ? 'No duplicate observed'
+            : notApplicable
+              ? 'Not applicable'
+              : 'Inconclusive') + (script.race ? ' · ' + sourceLabel([observed]) : ''),
+    verdict: count > 1 || confirmedLost ? 'fail' : qualified ? 'pass' : notApplicable ? 'na' : 'inconclusive',
   }
 }
 
+function sourceLabel(trials) {
+  const n = trials.filter((t) => t.receiverOverlap != null).length
+  const source =
+    n === 0
+      ? 'relay overlap only'
+      : n === trials.length
+        ? 'receiver timing'
+        : n + ' receiver timed, ' + (trials.length - n) + ' relay overlap only'
+  return source + (trials.some((t) => t.windowStatus === 'invalid') ? ' · invalid windows ignored' : '')
+}
 export function summarizeTrials(trials, race, minimum) {
   const n = (verdict) => trials.filter((t) => t.verdict === verdict).length
   const clear = n('pass'),
@@ -151,7 +182,15 @@ export function summarizeTrials(trials, race, minimum) {
   return {
     ...(trials.find((t) => t.verdict === verdict) || trials[0]),
     verdict,
-    label,
+    label: label + (race ? ' · ' + sourceLabel(trials) : ''),
+    evidence: trials.every((t) => t.evidence === 'receiver')
+      ? 'receiver'
+      : trials.some((t) => t.evidence === 'receiver')
+        ? 'mixed'
+        : 'relay',
+    relayOverlapRounds: trials.filter((t) => t.relayOverlap).length,
+    receiverOverlapRounds: trials.filter((t) => t.receiverOverlap).length,
+    receiverTimedRounds: trials.filter((t) => t.receiverOverlap != null).length,
     required,
     failed,
     lost,

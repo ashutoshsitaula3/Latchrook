@@ -12,6 +12,7 @@ jobs:
           node-version: 24
       - run: npm test
       - run: npm run examples
+      - run: npm run evidence
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

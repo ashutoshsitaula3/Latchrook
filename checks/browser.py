@@ -63,6 +63,11 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as driver:
             page.click("#compare")
             page.get_by_text("6 orders observed").wait_for()
             assert page.locator(".badge.fail").count() == 2
+            page.locator(".timingNote details summary").click()
+            assert page.locator(".windowLine rect").count() == 6
+            assert page.locator(".windowLine rect").first.bounding_box()["width"] > 0
+            page.locator('[data-case="2"][data-kind="2"]').click()
+            assert "relay overlap only" in page.locator(".readout").inner_text()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             page.locator('[data-case="2"][data-kind="0"]').click()
             page.get_by_text("1 order observed",exact=True).wait_for()

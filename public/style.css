@@ -967,3 +967,31 @@ summary {
     font-size: 10px;
   }
 }
+.timingNote {
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px;
+  margin: 14px 0;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.timingNote p {
+  margin: 5px 0 10px;
+}
+.windowLine {
+  display: grid;
+  grid-template-columns: 30px 1fr 74px;
+  align-items: center;
+  gap: 8px;
+  margin: 5px 0;
+  font-variant-numeric: tabular-nums;
+}
+.windowLine svg {
+  background: #9182eb1c;
+  border-radius: 4px;
+  min-width: 0;
+}
+.windowLine small:last-child {
+  text-align: right;
+}

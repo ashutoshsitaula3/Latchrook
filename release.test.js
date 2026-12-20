@@ -65,7 +65,7 @@ test('CLI init, validation, JUnit and annotations', async (t) => {
   assert.ok(report.rows[3].noDuplicate >= 3)
   assert.ok(report.rows[3].na > 0)
 })
-test('5 ms stale read exits 1, 5 ms unique index exits 0, crashed claim exits 1', () => {
+test('5 ms stale read exits 1, 16 ms unique index exits 0, crashed claim exits 1', () => {
   const lines = execFileSync(process.execPath, ['examples/check.js'], { encoding: 'utf8' })
   assert.match(lines, /naive . exit 1/)
   assert.match(lines, /unique . exit 0/)

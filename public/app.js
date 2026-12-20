@@ -82,12 +82,9 @@ function message(text) {
   timer = setTimeout(() => ($('#toast').hidden = true), 3200)
 }
 function navigate() {
-  tab = ['orders', 'guide', 'verify'].includes(location.hash.slice(1))
-    ? location.hash.slice(1)
-    : 'deliveries'
+  tab = ['orders', 'guide', 'verify'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'deliveries'
   modal.close()
-  for (const a of document.querySelectorAll('nav a'))
-    a.classList.toggle('selected', a.hash === '#' + tab)
+  for (const a of document.querySelectorAll('nav a')) a.classList.toggle('selected', a.hash === '#' + tab)
   const [title, desc] = {
     deliveries: ['Deliveries', 'Inspect webhook attempts, replay events and trace failures.'],
     orders: ['Orders', 'One row per order saved by the built-in shop.'],
@@ -250,8 +247,7 @@ async function updateDetail() {
   const data = JSON.parse(event.payload)
   const matches = new Map(receipts.map((r) => [r.attempt, r.outcome]))
   if (!$('#history')) {
-    $('#detail').innerHTML =
-      `<div class="eyebrow">${stats.burst ? 'Stress test' : labels[event.mode]}</div>
+    $('#detail').innerHTML = `<div class="eyebrow">${stats.burst ? 'Stress test' : labels[event.mode]}</div>
       <h2 id="dialogTitle">${esc(data.order_id)}</h2><p class="mono">${esc(id)}</p>
       <div id="diagnosis" aria-live="polite"></div>
       <div class="actions"><button class="primary" data-action="replay">↻ Replay event</button>
@@ -314,9 +310,7 @@ async function updateDetail() {
   $('#shop').hidden = event.mode === 'custom'
   $('#receipts').innerHTML =
     receipts
-      .map(
-        (r) => '<div class="entry">' + esc(r.outcome) + '<small>' + date(r.received) + '</small></div>',
-      )
+      .map((r) => '<div class="entry">' + esc(r.outcome) + '<small>' + date(r.received) + '</small></div>')
       .join('') || '<p>None received</p>'
 }
 function countdown() {
@@ -415,6 +409,24 @@ function chart(trial) {
     })
     .join('')
 }
+function receiverChart(row, summary) {
+  if (row.receiverOverlap == null)
+    return '<p class="timingNote">Receiver timing unavailable. Only the relay measured the requests in flight.</p>'
+  const windows = row.windows
+  const start = Math.min(...windows.map((w) => w[0]))
+  const span = Math.max(...windows.map((w) => w[1])) - start
+  const bars = windows
+    .map(([a, b], i) => {
+      const x = span ? (100 * (a - start)) / span : 0
+      const width = span ? (100 * (b - a)) / span : 0
+      return `<div class="windowLine"><small>#${i + 1}</small><svg aria-hidden="true" width="100%" height="7"><rect x="${x}%" width="${width}%" height="7" rx="3" fill="#8062ec"/></svg><small>${(b - a).toFixed(2)} ms</small></div>`
+    })
+    .join('')
+  return `<section class="timingNote"><b>Receiver windows · ${row.receiverOverlap ? 'overlap' : 'no overlap'}</b>
+ <p>${summary.receiverOverlapRounds} of ${summary.receiverTimedRounds} timed rounds overlapped inside the receiver. The relay saw overlap in ${summary.relayOverlapRounds} of ${summary.trials.length} rounds.</p>
+ <details><summary>Read-to-write intervals (${windows.length})</summary>
+ <p>Receiver clock, in reporting order. Each bar shows one handler’s interval.</p>${bars}</details></section>`
+}
 function drawRun() {
   const report = reports[receiverIndex],
     summary = report.rows[chosen],
@@ -439,7 +451,7 @@ function drawRun() {
    ${reports.map((rep, k) => `<button class="pick ${k === receiverIndex && i === chosen ? 'picked' : ''}" aria-pressed="${k === receiverIndex && i === chosen}" data-case="${i}" data-kind="${k}">${reports.length === 2 ? (k ? 'B · ' : 'A · ') : ''}${names[rep.kind]}${badge(rep.rows[i])}</button>`).join('')}</section>`,
    )
    .join('')}
-   <p>Overlap is measured at the relay, not inside the handler.</p></div>
+   <p>Relay timing includes network waits. Receiver timing covers the interval from reading an event to handling its write.</p></div>
  <article class="runCard">
  <div class="eyebrow">${names[report.kind]} · ${date(report.at)}</div>
  <h2>${row.name}</h2>
@@ -449,6 +461,7 @@ function drawRun() {
  <label>Inspect round<select id="trial">${summary.trials.map((t, i) => `<option value="${i}" ${i === round ? 'selected' : ''}>${i + 1} · ${t.attempts.length} requests${t.offset === null ? '' : ' · ' + t.offset + ' ms offset'} · ${t.count ?? '?'} effects</option>`).join('')}</select></label>
  <b>${row.count === null ? 'Count unavailable' : row.count + ' ' + (row.count === 1 ? 'order' : 'orders') + ' observed'}</b>
  <p>${row.label ?? ''} · ${row.reason} ${row.signal} (weak signal only).</p>
+ ${receiverChart(row, summary)}
  <h3>Relay overlap · ${row.overlapMs} ms</h3>
  <p class="legend"><span>Sender</span><span>Relay delay</span><span>Receiver round trip</span></p>
  <div class="lanes">${chart(row)}</div>
@@ -532,7 +545,7 @@ async function runCheck(custom = false) {
     chosen = 2
     round = 0
     $('#runState').textContent =
-      'Overlap measures requests in flight at the relay. The receiver may serialize them internally.'
+      'Compare requests in flight with read and write timing inside instrumented receivers.'
     drawRun()
     await historyMenu()
   } catch (err) {
