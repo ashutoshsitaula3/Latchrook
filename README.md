@@ -1,2 +1,191 @@
-# Replay
-A local webhook failure lab for testing retries, duplicate orders and lost work with Node.js and SQLite.
+# Replay 4 · Webhook failure lab
+
+[![Integration tests](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml/badge.svg)](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml)
+
+Replay tests whether a webhook receiver creates extra orders or loses work when deliveries repeat.
+It records HTTP attempts, measures overlap at a local relay and checks committed effects through a count endpoint.
+Run it locally with Node.js 24 or explore the bundled offline demo. No runtime packages are required.
+
+[Recorded demo on GitHub Pages](https://ashutoshsitaula3.github.io/Replay/) · [Local test output](docs/test-output.txt)
+
+## Three SQLite receivers, one test
+
+```sh
+npm run --silent examples
+```
+
+```text
+naive | exit 1 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | Duplicate found | Duplicate found
+unique | exit 0 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds | No duplicate observed in 5 overlapped rounds
+claim-first | exit 1 | Lost work confirmed | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds | No duplicate observed in 4 overlapped rounds
+```
+
+These are sample results. Timing and overlap counts vary by machine. The example runner checks expected failures and exits successfully when all three receivers behave as expected.
+
+![Replay Verify showing the sender, relay and receiver timings for a duplicate order](docs/verify.png)
+
+## Start here
+
+Open **Replay-Preview.html** in your browser for a recorded session. It contains synthetic data and works offline. For new experiments, use Node.js 24 and run `npm start` in the extracted folder. Visit [127.0.0.1:3000](http://127.0.0.1:3000). Depending on your Node release, node:sqlite may print an experimental warning.
+
+1. Open **Verify**. In the live app choose six rounds with no delay and click **Compare receivers**. The offline recording opens the results directly.
+2. Select **Concurrent duplicates → Stale read**. Compare the six HTTP responses in round one with the number of recorded effects.
+3. Select **Two processes** for the same scenario. Two receiver processes share a SQLite table whose primary key is the event ID. The database enforces uniqueness. **Check at write** uses one conditional insert in one process. **Stale read** intentionally reads before waiting and inserts later using outdated information. The fixtures wait 80 ms to make races easier to see.
+4. Change the round to compare concurrency levels. In **Overlapping retry**, inspect the retry offset and measured overlap. Use the two menus above the results to compare saved runs. A and B display failed rounds over total rounds for the selected scenario. Select a row for the detailed breakdown. Export the current reports as JSON.
+5. For a separate durable queue demonstration, open **Deliveries → Run demo**. A relay drops a response after the shop commits. The scheduled retry logs a duplicate. Search **Orders** for the ID. The stress test queues many jobs with one event ID. A 100-job test expects 101 attempts including the forced retry, one creation and 100 ignored duplicates. That is a correctness check with six worker slots.
+
+## Reading the evidence
+
+| Scenario | Requests per fresh event |
+| --- | --- |
+| Sequential duplicate | Two completed sends in sequence |
+| Lost response | Relay receives the first reply, drops it and then the client retries |
+| Concurrent duplicates | Parallel batches of 6, 2 and 20, repeating in that order |
+| Overlapping retry | Drop the first response and schedule a second send at 0, 1, 2, 5, 10 or 25 ms from dispatch |
+
+Six rounds send 92 synthetic POSTs per receiver. The overlapping retry is scheduled proactively. It can go out before the first response arrives. The actual times are measured, including local scheduling overhead. A seeded delay is added before forwarding when selected. The seed controls delays, not OS scheduling or event IDs.
+
+- **Duplicate found** means the probe saw more than one effect for a fresh ID. This takes precedence even if the HTTP requests failed.
+- **No duplicate observed** requires one measured effect, expected sender outcomes and successful upstream responses. Race scenarios require measured overlap at the relay. This does not prove concurrent execution inside a receiver or rule out latent bugs.
+- **Not applicable** means the race round had one measured effect and the expected responses, but the intervals did not overlap. Such rounds do not count toward the threshold.
+- **Inconclusive** includes missing counts, an unconfirmed zero, missing responses and insufficient measured overlap. A missing observation is not excused by non-overlap.
+- **Lost work confirmed** requires an explicit trusted probe result with `{"count":0,"confirmedLost":true}`. Only use this optional flag with independent evidence of a terminal loss. A lagging count alone is insufficient.
+- The timeline shows elapsed milliseconds for the sender, time inside the relay before forwarding, and the upstream round trip until response headers arrive. Overlap is the common intersection of all upstream intervals. Connection setup and upstream queueing can overlap even when handler execution does not. A count is sampled once after the relay settles. Delayed writes can escape detection.
+
+## SQLite examples
+
+Run `node examples/receiver.js naive`, `node examples/receiver.js unique` or `node examples/receiver.js claim-first` in a separate terminal instead of the in-memory example below. Each starts a fresh disposable SQLite database. Stop the previous example first.
+
+| Receiver | Behavior | Expected CLI exit |
+| --- | --- | --- |
+| naive | Reads before a 5 ms async gap, then inserts without a unique constraint | 1 for duplicates |
+| unique | Lets SQLite enforce one row per event with a unique index | 0 with sufficient measured overlap |
+| claim-first | A child process persists the first claim and exits with code 17 before writing an order. The surviving receiver suppresses the retry and its probe confirms that specific loss | 1 for lost work |
+
+The last example induces one crash per server start. Restart it to repeat that scenario. All three use real SQLite writes and synthetic data. The 5 ms delay makes the scheduling window easier to observe.
+
+## Try the CLI
+
+Run `node checks/example.js` in one terminal. In another terminal, run the following from this folder.
+
+```sh
+npm run --silent verify -- http://127.0.0.1:4000/orders http://127.0.0.1:4000/count --rounds 6
+```
+
+The example is a disposable in-memory handler. Stop it with Ctrl+C. To test your own local application, supply the address of an isolated handler you control. The POST includes an Idempotency-Key equal to the synthetic event ID. A minimal probe inside your local server can look like this.
+
+```js
+const url = new URL(req.url, 'http://127.0.0.1')
+if (req.method === 'GET' && url.pathname === '/count') {
+  const id = url.searchParams.get('event_id')
+  const row = db.prepare('SELECT count(*) AS count FROM orders WHERE event_id=?').get(id)
+  res.setHeader('content-type', 'application/json')
+  return res.end(JSON.stringify(row))
+}
+```
+
+Adapt the query to count actual committed effects. Counting incoming attempts or unique IDs in a deduplication table can produce a misleading result. Omit the probe to inspect response consistency without a conclusive verdict.
+
+| CLI option | Meaning |
+| --- | --- |
+| --init | Write a starter lab.private.json or specify an unused --config path |
+| --min-overlapped | Minimum informative overlapped rounds per race scenario, default 3. Config key minOverlapped |
+| --junit | Write a JUnit XML report to an unused file |
+| --annotations | Emit GitHub Actions annotations on stderr and keep JSON on stdout |
+| --rounds | 1–60 per scenario, default 6 |
+| --concurrency and --offset | Override the parallel count (2–20) and retry offset (0–1000 ms) |
+| --delay and --seed | Maximum seeded forwarding delay (0–50 ms) and unsigned 32-bit seed |
+| --header | Repeatable custom header, for example `--header 'X-Test: checkout'` |
+| --body-file | UTF-8 template containing `{{event_id}}`. The exact substituted text is signed. |
+| --preset | none, stripe or standard |
+| --secret | Disposable signing key. Prefer REPLAY_SIGNING_SECRET to keep it out of shell history. |
+| --config | JSON configuration file. CLI options take precedence. |
+
+Example configuration for a local test receiver:
+
+```json
+{
+  "target": "http://127.0.0.1:4000/orders",
+  "probe": "http://127.0.0.1:4000/count",
+  "rounds": 6,
+  "seed": 7,
+  "delay": 2,
+  "headers": {"X-Test": "checkout"},
+  "template": "{\"id\":\"{{event_id}}\",\"type\":\"order.created\"}",
+  "preset": "none"
+}
+```
+
+Save it as `lab.private.json` and run `npm run --silent verify -- --config lab.private.json`. A configuration may also specify bodyFile, secret, concurrency and offset. JSON reports omit configured headers, raw request bodies and secrets. Exit 1 means an observed duplicate or confirmed loss. Exit 2 means missing evidence, insufficient overlaps or a configuration error. Exit 0 requires no failures, no unresolved evidence and at least three informative overlaps per race scenario by default. A failure takes priority over missing evidence. If running only two rounds, use `--min-overlapped 2` explicitly. The dashboard and HTTP API scale the default down to one for a one-round diagnostic.
+
+```sh
+node cli.js --init
+node cli.js --config lab.private.json --min-overlapped 3 --annotations --junit report.xml
+```
+
+The CLI supports the [Standard Webhooks symmetric format](https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md) with a whsec_ prefixed base64 test key and [Stripe-style timestamped v1 signatures](https://docs.stripe.com/webhooks) with a literal test key. These presets sign synthetic bodies only. They do not implement provider event schemas, account behavior or live payment processing. The dashboard custom mode uses the unsigned default envelope. Set WEBHOOK_URL and optionally PROBE_URL when starting the server. Signing settings apply to CLI requests only.
+
+## Architecture
+
+```mermaid
+flowchart TD
+ A[Dashboard] --> B[API and supervisor]
+ B --> Q[(SQLite queue and reports)]
+ Q --> W[Two workers]
+ W --> R[Loopback relay]
+ B --> V[Verify runner]
+ V --> R
+ R --> S[Local receivers]
+ S --> D[(Shop and test effects)]
+ V --> P[Count probe]
+ P --> D
+```
+
+The supervisor starts two worker processes with three active slots apiece and two local receiver processes. Background workers claim jobs under short SQLite write transactions. Each claim has a 10-second lease token. After expiration a different worker can reschedule that job. An old token cannot overwrite the new result. The supervisor backs off worker restarts up to 30 seconds. Restart the app if a receiver exits.
+
+Network errors, 408, 429 and 5xx responses use exponential backoff. Defaults are RETRY_MS=3000, MAX_ATTEMPTS=4 and JITTER=0.15. Set JITTER=0 for repeatable scheduling. After the final failure the job is marked dead. The offline scenario supports a one-job recovery with the shop restored. The original dead job stays visible. The internal shop authenticates requests with a private HMAC protocol and a 60-second timestamp tolerance. Regular shop orders and receipts are committed together. Both the queue and Verify use relay.js to drop actual replies. The queue's shop-specific first-reply rule is independent of Verify's scripted drop.
+
+## API and storage
+
+| Method | Route | Purpose |
+| --- | --- | --- |
+| POST | /api/events | Create a job with mode and data containing order_id, item and quantity |
+| POST | /api/replay or /api/recover | Supply an existing event id |
+| POST | /api/burst or /api/demo | Supply copies (10, 25, 50, 100) or an empty object for the demo |
+| POST | /api/verify | kind atomic, racy, shared or configured custom. rounds 1, 3 or 6, delay 0–50 ms and seed |
+| GET | /api/runs or /api/run?id=… | Latest 50 run summaries or one full report |
+| GET | /api/overview or /api/event?id=… | Recent events, saved orders or one trace |
+| GET | /api/stream | Server-sent notifications trigger dashboard refreshes |
+
+POST requests require application/json. Optional Idempotency-Key values are scoped to the route for 24 hours. Reusing a key with changed normalized input returns 409. Verify caches completed results. Overlapping runs can receive 409 while another run is active. An interruption before a report commits can lead to a new run on retry. The raw API retains the legacy verdict field for v3 clients. For compatibility, verdict=pass and clear remain machine fields. Read label, noDuplicate, na, unknown, lost and failed together. New CLI reports use descriptive verdicts. Earlier saved runs keep the original measurement rules.
+
+Run one application per DATA_DIR, default data/. Stop before upgrading and back up both databases. The versioned SQLite migrations accept older schemas and refuse versions above 4. Use `npm run prune -- --days 30` for a dry run. A separate SQLite exclusive lock blocks simultaneous apply and server operation, and the operating system releases it on process exit. With the server stopped, append `--apply` to remove matching completed history, receipts, old reports, expired keys and old shared fixture records. Active jobs and the order ledger are retained. Expired keys also clear lazily on keyed operations. Pruning the two databases is not globally atomic. There is no automatic purge of the order ledger.
+
+## Reproduce the results
+
+| Claim | Evidence or command |
+| --- | --- |
+| SQLite receivers and their expected exit codes | `npm run --silent examples` and docs/examples.txt |
+| Overlap thresholds, live pruning refusal, JUnit and CLI initialization | `node --test release.test.js` |
+| Delivery retries, one saved order, lease recovery, shared relay | `node --test replay.test.js` |
+| Four processes claim 2,000 jobs once, schema upgrade, pruning, signatures and CLI exits | `npm test` |
+| Duplicate detection by latency, false positives and inconclusive rounds | `npm run --silent calibrate` and calibration.tsv |
+| Dashboard API response times for 500 events and 500 orders | `node overview-bench.js` and overview-results.json |
+| Live and offline scenarios, history, filters and exports | `python checks/browser.py` and `python checks/preview.py` |
+| Regenerate the offline demo from fresh synthetic fixtures | `npm run capture` |
+| Container start and overview endpoint | See the container smoke step in .github/workflows/test.yml |
+| Static demo | `npm run capture` then `python checks/preview.py`. The deploy job uploads only site/index.html |
+
+Calibration runs 100 full Verify sessions per cell, four sessions at a time on a shared Node event loop. Each session exercises four scenarios over six rounds. The in-memory stale-read and check-at-write controls use delays of 0, 1, 3, 10 and 30 ms. The zero-delay case yields to a microtask. A lagging probe returns a stale zero. A separate audit control records a row for every attempt and only counts business effects in the probe. These illustrative controls cannot estimate a real service's production error rate.
+
+The first line of calibration.tsv is JSON machine metadata. Subsequent lines are tab-separated. `detected`, `noDuplicate` and `inconclusive` count runs. `falseAssurance` counts stale-handler runs with exit 0 even though the code contains a latent race. `falsePositives` counts control runs incorrectly flagged as failures. `concurrentHits` and `retryHits` count sessions that detected a duplicate in each scenario. `naRounds` and `staleNoDuplicateRounds` count individual race rounds. Detection rate uses all 100 sessions in each row.
+
+In the included run, the stale receiver at zero delay returned exit 0 in 75 of 100 sessions. A relay can see overlapping requests even when the receiver finishes one write before reading the next event. Treat exit 0 as a description of the observed attempts, never a guarantee of future behavior.
+
+The overview measurement times sequential HTTP fetches through JSON decoding after ten warmups. These are local experiments, not production benchmarks.
+
+For browser checks, install Python Playwright in a virtual environment with `python -m pip install playwright==1.52.0` and `python -m playwright install chromium`. Set CHROMIUM_PATH to use another compatible executable. The CI workflow builds and starts a Docker container, checks its internal loopback endpoint and deploys the recorded preview from main when GitHub Pages is enabled for Actions. On macOS use Node directly. See [contributing](CONTRIBUTING.md), [security](SECURITY.md) and [release notes](RELEASE.md).
+
+## Threat model and limitations
+
+Use one trusted workstation with disposable test data. Replay binds to loopback, checks dashboard Host and browser Origin, restricts targets and probes to loopback HTTP, disables redirects and restricts override headers. Local processes can still invoke the API. A local receiver can perform real downstream actions, so never use production handlers, credentials or live payment data. Use separate disposable signing keys. Reports include test IDs, timestamps and observed counts. Inspect them before sharing. The public-facing artifact should contain only the generated offline preview. Keep the server private. It lacks user authentication, tenant isolation and public abuse controls. Do not commit database files or private configurations.

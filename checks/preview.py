@@ -1,0 +1,42 @@
+"""Validate the self-contained report without a running server."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+
+with sync_playwright() as driver:
+    browser = driver.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    errors = []
+    for width in (390, 1360):
+        page = browser.new_page(viewport={"width": width, "height": 844})
+        page.set_default_timeout(5000)
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on("request", lambda r: errors.append(r.url) if r.url.startswith("http") else None)
+        page.goto(Path("Replay-Preview.html").resolve().as_uri())
+        page.get_by_text("Offline preview").wait_for()
+        assert not page.locator("[data-action=new]").is_visible()
+        for copies in (10, 25, 50, 100):
+            page.select_option("#copies", str(copies))
+            page.click("[data-action=burst]")
+            page.get_by_text("Passed · one order saved").wait_for()
+            assert page.locator(".trace").count() == copies + 1
+            assert not page.locator("[data-action=replay]").is_visible()
+            page.click(".x")
+        page.click("[data-action=demo]")
+        assert page.locator(".trace").count() == 2
+        page.click(".x")
+        page.click('[href="#verify"]')
+        page.get_by_text("6 orders observed").wait_for()
+        assert page.locator(".badge.fail").count() == 2
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.locator('[data-case="2"][data-kind="0"]').click()
+        page.get_by_text("1 order observed",exact=True).wait_for()
+        page.select_option("#trial","1")
+        page.get_by_text("1 order observed",exact=True).wait_for()
+        page.click("#diff")
+        page.locator(".pick").first.wait_for()
+        assert page.locator(".pick").count() == 8
+        page.emulate_media(color_scheme="dark")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.close()
+    browser.close()
+    assert not errors, errors

@@ -1,0 +1,54 @@
+name: Integration tests
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+      - run: npm run examples
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.52.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python checks/browser.py
+      - run: npm run capture
+      - run: python checks/preview.py
+      - run: docker build -t replay:test .
+      - name: Verify container answers on its internal loopback
+        run: |
+          docker run --rm -d --name replay-smoke replay:test
+          trap 'docker stop replay-smoke' EXIT
+          docker exec replay-smoke node -e "
+            (async()=>{for(let n=0;n<30;n++){
+              try {
+                const r=await fetch('http://127.0.0.1:3000/api/overview')
+                if(r.ok && Array.isArray((await r.json()).events))return
+              }catch{}
+              await new Promise(done=>setTimeout(done,500))
+            }process.exit(1)})()"
+      - run: mkdir -p site && cp Replay-Preview.html site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: site
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    permissions:
+      pages: write
+      id-token: write
+      contents: read
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

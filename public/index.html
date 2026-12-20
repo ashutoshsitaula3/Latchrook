@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Replay · Webhook workbench</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+</head>
+<body>
+<header>
+  <div class="wrap bar">
+    <a href="#deliveries" class="brand"><svg width="34" height="32" viewBox="0 0 34 32" fill="none" stroke="currentColor" stroke-width="5"><path d="M4 6l10 10L4 26M17 6l10 10-10 10"/></svg>Replay</a>
+    <nav><a href="#deliveries">Deliveries</a><a href="#verify">Verify</a><a href="#orders">Orders</a><a href="#guide">API guide</a></nav>
+    <span id="live">Connecting</span>
+  </div>
+</header>
+<main class="wrap">
+  <section id="heading"></section>
+<section id="verifyLab" hidden>
+<div class="labHead">
+  <div><h2>Can a retry create a second order?</h2>
+  <p>Compare a stale read across an async wait, a check at write time and two processes sharing a unique database key.</p></div>
+  <div id="settings"><select aria-label="Rounds per scenario" id="rounds"><option value="1">1 round</option><option value="3" selected>3 rounds</option><option value="6">6 rounds</option></select>
+<select aria-label="Seeded forwarding delay" id="delay"><option value="0">No delay</option><option value="5">0–5 ms</option><option value="20">0–20 ms</option></select>
+<button id="compare" class="primary">Compare receivers →</button></div>
+</div>
+<div id="targetBox" hidden><p>This sends 12, 46 or 92 synthetic requests (1, 3 or 6 rounds) to your configured local test endpoint. A count probe is required for a positive verdict.</p><button id="external">Test local endpoint</button></div>
+<p id="runState" role="status"></p>
+<div id="previous" hidden><select id="runA" aria-label="Run A"></select><select id="runB" aria-label="Run B"></select><button id="diff">Compare saved runs</button></div>
+<div id="results"></div>
+</section>
+  <section id="intro">
+    <div><div class="eyebrow">INTERACTIVE DEMO</div>
+    <h2>Two deliveries. One order.</h2>
+    <p>Drop the response after checkout and watch the retry reach the shop.</p>
+    <div class="actions"><button data-action="demo">Run demo <span>→</span></button>
+    <div class="lab"><select id="copies" aria-label="Copies of one event"><option value="10">10 jobs</option><option value="25" selected>25 jobs</option><option value="50">50 jobs</option><option value="100">100 jobs</option></select><button data-action="burst">Stress test</button></div><a href="#verify" class="goVerify">Verify a receiver ↗</a></div></div>
+    <svg viewBox="0 0 420 190" aria-hidden="true" class="diagram">
+      <defs>
+        <pattern id="dots" width="13" height="13" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1" fill="#b8aceb"/></pattern>
+        <pattern id="stripe" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0 5L5 0" stroke="#8869ff"/></pattern>
+      </defs>
+      <rect width="420" height="190" fill="url(#dots)"/>
+      <g fill="none" stroke="#6746db" stroke-width="2.5">
+        <path d="M54 95H104C149 95 132 40 178 40H241C290 40 263 95 312 95H360"/>
+        <path d="M54 95H104C149 95 132 150 178 150H241C290 150 263 95 312 95H360" stroke-dasharray="6 5"/>
+        <path d="M168 33l8 7-8 7M168 143l8 7-8 7M303 88l8 7-8 7"/>
+      </g>
+      <g stroke="#271958" stroke-width="2">
+        <rect x="23" y="67" width="60" height="60" rx="16" fill="#291954"/>
+        <rect x="23" y="61" width="60" height="60" rx="16" fill="#fff"/>
+        <path d="M45 80L35 91l10 11M61 80l10 11-10 11M57 76l-8 30" fill="none" stroke-width="3"/>
+        <circle cx="208" cy="40" r="19" fill="#ffab89"/><path d="M201 33l14 14m0-14l-14 14" stroke-width="3"/>
+        <circle cx="208" cy="150" r="19" fill="#aeefcd"/><path d="M199 150l6 6 12-13" stroke-width="3" fill="none"/>
+        <path d="M316 77l40-22 40 22v44l-40 22-40-22z" fill="url(#stripe)"/>
+        <path d="M316 69l40-22 40 22v44l-40 22-40-22z" fill="#8967fc"/>
+        <path d="M316 69l40-22 40 22-40 22z" fill="#fafaff"/>
+        <path d="M356 91v44l40-22V69z" fill="#5635cd"/>
+        <path d="M332 60l40 22v17l10-6V77l-40-22z" fill="#d4c7ff"/>
+        <path d="M324 99l15 8v7l-15-8z" fill="white"/>
+      </g>
+    </svg>
+  </section>
+  <section id="metrics"></section>
+  <section id="panel">
+    <div id="tools">
+      <input type="search" id="search" placeholder="Order or event ID" aria-label="Search">
+      <select id="filter" aria-label="Event status"><option value="">All statuses</option><option value="delivered">Delivered</option><option value="queued">Queued</option><option value="sending">Sending</option><option value="dead">Dead letter</option></select>
+    </div>
+    <div id="table"></div>
+  </section>
+  <section id="guide" hidden></section>
+</main>
+<dialog id="modal" aria-labelledby="dialogTitle"><button class="x" aria-label="Close" data-action="close">×</button><div id="content"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body>
+</html>

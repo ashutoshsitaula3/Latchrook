@@ -1,0 +1,7 @@
+*.sqlite*
+.env
+node_modules/
+.DS_Store
+data/
+*.private.json
+__pycache__/

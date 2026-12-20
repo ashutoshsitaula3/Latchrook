@@ -1,0 +1,20 @@
+{
+  "name": "replay-workbench",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1",
+    "capture": "node capture.js",
+    "verify": "node cli.js",
+    "calibrate": "node calibrate.js",
+    "prune": "node prune.js",
+    "examples": "node examples/check.js"
+  },
+  "version": "4.0.0",
+  "license": "MIT",
+  "description": "Local webhook failure lab with measured retry overlap and SQLite receiver examples",
+  "repository": "github:ashutoshsitaula3/Replay"
+}

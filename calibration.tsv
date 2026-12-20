@@ -1,0 +1,14 @@
+{"timestamp":"2026-12-20T15:43:26.601Z","node":"v24.24.0","platform":"linux","arch":"x64","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","cores":9,"N":100,"rounds":6,"minOverlapped":3,"parallelRuns":4}
+handler	ms	N	detected	noDuplicate	inconclusive	falseAssurance	falsePositives	concurrentHits	retryHits	naRounds	staleNoDuplicateRounds	rate
+correct	0	100	0	66	34	0	0	0	0	318	0	0.0%
+stale	0	100	0	75	25	75	0	0	0	307	893	0.0%
+correct	1	100	0	89	11	0	0	0	0	278	0	0.0%
+stale	1	100	100	0	0	0	0	100	71	258	227	100.0%
+correct	3	100	0	97	3	0	0	0	0	264	0	0.0%
+stale	3	100	100	0	0	0	0	100	100	249	25	100.0%
+correct	10	100	0	100	0	0	0	0	0	124	0	0.0%
+stale	10	100	100	0	0	0	0	100	100	144	8	100.0%
+correct	30	100	0	100	0	0	0	0	0	4	0	0.0%
+stale	30	100	100	0	0	0	0	100	100	0	0	100.0%
+lagging	5	100	0	0	100	0	0	0	0	0	0	0.0%
+audit	5	100	0	100	0	0	0	0	0	218	0	0.0%

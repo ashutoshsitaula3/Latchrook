@@ -1,0 +1,3 @@
+naive | exit 1 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | Duplicate found | Duplicate found
+unique | exit 0 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds | No duplicate observed in 5 overlapped rounds
+claim-first | exit 1 | Lost work confirmed | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds | No duplicate observed in 4 overlapped rounds
