@@ -52,45 +52,53 @@ async function study(onlySync = false) {
       [name, p, cfg.rounds, N, ...exits, (rounds / races).toFixed(2), (ms / N).toFixed(2)].join('\t'),
     )
   }
-  await fixture('sync-two-instance', async (cfg) => {
-    for (const k of [1, 2]) {
-      const config = { ...cfg, targets: cfg.targets.slice(0, k), requireReceiverTiming: true }
-      let duplicates = 0,
-        unknown = 0
-      for (let i = 0; i < 400; i++) {
-        const t = await trial({ ...config, concurrency: 2 }, 'custom', 2)
-        if (t.count > 1) duplicates++
-        if (t.verdict === 'inconclusive') unknown++
+  const syncStudy = () =>
+    fixture('sync-two-instance', async (cfg) => {
+      for (const k of [1, 2]) {
+        const config = { ...cfg, targets: cfg.targets.slice(0, k), requireReceiverTiming: true }
+        let duplicates = 0,
+          unknown = 0
+        for (let i = 0; i < 400; i++) {
+          const t = await trial({ ...config, concurrency: 2 }, 'custom', 2)
+          if (t.count > 1) duplicates++
+          if (t.verdict === 'inconclusive') unknown++
+        }
+        console.log(
+          '# ' +
+            k +
+            ' instance(s), 400 paired trials, ' +
+            duplicates +
+            ' duplicate trials, ' +
+            unknown +
+            ' inconclusive trials',
+        )
+        await runs('sync-' + k, { ...config, rounds: 'auto' }, 1, k === 1 ? 1 : 100)
       }
-      console.log(
-        '# ' +
-          k +
-          ' instance(s), 400 paired trials, ' +
-          duplicates +
-          ' duplicate trials, ' +
-          unknown +
-          ' inconclusive trials',
-      )
-      await runs('sync-' + k, { ...config, rounds: 'auto' }, 1, k === 1 ? 1 : 100)
-    }
-  })
-  if (onlySync) return
-  await fixture('correct', async (cfg) => {
-    for (const rounds of [6, 12, 30, 60, 'auto'])
-      await runs(
-        'correct-1ms',
-        { ...cfg, rounds, requireReceiverTiming: true },
-        1,
-        rounds === 'auto' ? 100 : rounds === 6 ? 30 : 20,
-      )
-  })
-  await fixture(
-    'stale-latent',
-    async (cfg) => {
-      for (const p of [1, 4]) await runs('relay-only', { ...cfg, rounds: 6 }, p, 100)
-      await runs('strict', { ...cfg, rounds: 6, requireReceiverTiming: true }, 1, 10)
-    },
-    true,
-  )
+    })
+  if (onlySync) return syncStudy()
+  const speedStudy = () =>
+    fixture('correct', async (cfg) => {
+      for (const rounds of [6, 12, 30, 60, 'auto'])
+        await runs(
+          'correct-1ms',
+          { ...cfg, rounds, requireReceiverTiming: true },
+          1,
+          rounds === 'auto' ? 100 : rounds === 6 ? 30 : 20,
+        )
+    })
+  const policyStudy = () =>
+    fixture(
+      'stale-latent',
+      async (cfg) => {
+        for (const p of [1, 4]) {
+          await runs('default', { ...cfg, rounds: 'auto' }, p, 100)
+          await runs('opt-out', { ...cfg, rounds: 'auto', allowRelayOnly: true }, p, 100)
+          await runs('relay-only', { ...cfg, rounds: 6 }, p, 100)
+        }
+        await runs('strict', { ...cfg, rounds: 6, requireReceiverTiming: true }, 1, 10)
+      },
+      true,
+    )
+  await Promise.all([syncStudy(), speedStudy(), policyStudy()])
 }
 export { study }

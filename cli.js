@@ -89,6 +89,7 @@ async function main() {
       ...Object.fromEntries(strings.map((k) => [k, { type: 'string' }])),
       target: { type: 'string', multiple: true },
       probe: { type: 'string' },
+      'allow-relay-only': { type: 'boolean' },
       'require-receiver-timing': { type: 'boolean' },
       header: { type: 'string', multiple: true },
       init: { type: 'boolean' },
@@ -124,6 +125,8 @@ async function main() {
   const probe = v.probe ?? positionals[v.target ? 0 : 1] ?? file.probe
   if (file.requireReceiverTiming !== undefined && typeof file.requireReceiverTiming !== 'boolean')
     usage('requireReceiverTiming must be boolean.')
+  if (v['allow-relay-only'] && (v['require-receiver-timing'] || file.requireReceiverTiming))
+    usage('Cannot combine --allow-relay-only with required receiver timing.')
   const requested = v.rounds ?? file.rounds ?? 'auto'
   const headers = { ...file.headers }
   for (const pair of v.header || []) {
@@ -147,6 +150,7 @@ async function main() {
   )
     usage('Body template must include {{event_id}} and fit within 16,384 characters.')
   const cfg = {
+    allowRelayOnly: !!v['allow-relay-only'],
     target: targets[0],
     targets,
     requireReceiverTiming: v['require-receiver-timing'] ?? file.requireReceiverTiming ?? false,
@@ -189,7 +193,11 @@ async function main() {
       usage('Cannot create --junit report. Choose a writable, unused path.')
     }
   const relayOnly = (r) => r.receiverTimedRounds < r.roundsUsed && report.rows.indexOf(r) >= 2
-  if (report.rows.some(relayOnly))
+  if (report.stopReason === 'missing-receiver-timing')
+    console.error(
+      'Replay: receiver timing required. See README.md → Adding timing to a probe for the windows snippet. Stopped at the first race trial without usable timing.',
+    )
+  else if (report.rows.some(relayOnly))
     console.error(
       'Replay: relay overlap only for some race attempts. Receiver concurrency is unverified. Use --require-receiver-timing for a strict gate.',
     )

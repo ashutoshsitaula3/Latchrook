@@ -457,6 +457,7 @@ function drawRun() {
  <h2>${row.name}</h2>
  <div class="readout ${summary.verdict}"><b>${summary.label}</b>
  <div>${summary.failed} failed · ${summary.clear} no duplicate observed · ${summary.na ?? 0} not applicable · ${summary.unknown} inconclusive</div></div>
+ ${summary.referenceUpper95 != null ? '<p class="timingNote">The percentage assumes a fixed number of independent trials with the same risk. Replay changes timing and selects qualifying rounds, so this is a reference only.</p>' : ''}
  <div class="runCounts">${reports.map((r, i) => `<p>${reports.length === 2 ? (i ? 'B · ' : 'A · ') : ''}${names[r.kind]} · ${r.rows[chosen].failed}/${r.rounds} failed rounds</p>`).join('')}</div>
  <label>Inspect round<select id="trial">${summary.trials.map((t, i) => `<option value="${i}" ${i === round ? 'selected' : ''}>${i + 1} · ${t.attempts.length} requests${t.offset === null ? '' : ' · ' + t.offset + ' ms offset'} · ${t.count ?? '?'} effects</option>`).join('')}</select></label>
  <b>${row.count === null ? 'Count unavailable' : row.count + ' ' + (row.count === 1 ? 'order' : 'orders') + ' observed'}</b>
@@ -592,8 +593,9 @@ if (snapshot?.gates) {
       .forEach((b, i) => b.setAttribute('aria-pressed', String(i === index)))
     const outcome = ['No duplicate observed', 'Duplicate found', 'Inconclusive'][run.exit]
     $('#gateResult').innerHTML = `<b>Exit ${run.exit} · ${outcome}</b>
+    ${run.missing ? '<p>Stopped at the first race trial. The probe counted orders but supplied no receiver timing.</p>' : ''}
     <p>${run.strict ? 'Receiver timing required' : 'Relay evidence allowed'} · ${run.rounds === 'auto' ? 'Adaptive rounds' : run.rounds + ' rounds'} · ${run.targets} ${run.targets === 1 ? 'instance' : 'instances'}</p>
-    ${run.rows.map((row) => `<div class="gateRow"><strong>${esc(row.name)} · ${row.used} rounds</strong><span>${esc(row.label)}</span><small>${row.failed} failed · ${row.clear} no duplicate · ${row.na} N/A · ${row.unknown} inconclusive</small></div>`).join('')}
+    ${run.rows.map((row) => `<div class="gateRow"><strong>${esc(row.name)} · ${row.used} ${row.used === 1 ? 'round' : 'rounds'}</strong><span>${esc(row.label)}</span><small>${row.failed} failed · ${row.clear} no duplicate · ${row.na} N/A · ${row.unknown} inconclusive</small></div>`).join('')}
     ${run.exit === 1 ? '<p>Testing stopped at the first confirmed failure.</p>' : ''}
     ${!run.strict ? '<p>Warning · Relay timing cannot establish overlap inside the receiver.</p>' : ''}`
   }

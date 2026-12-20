@@ -184,6 +184,11 @@ function sourceLabel(trials) {
     (trials.some((t) => t.windowStatus === 'invalid') ? ' · invalid windows ignored' : '')
   )
 }
+// Reference only. Replay changes the workload and selects overlapped trials.
+export function zeroEventReference(n) {
+  if (!Number.isInteger(n) || n < 1) throw Error('Expected a positive trial count')
+  return -Math.expm1(Math.log(0.05) / n)
+}
 export function summarizeTrials(trials, race, minimum) {
   const n = (verdict) => trials.filter((t) => t.verdict === verdict).length
   const clear = n('pass'),
@@ -209,7 +214,20 @@ export function summarizeTrials(trials, race, minimum) {
   return {
     ...(trials.find((t) => t.verdict === verdict) || trials[0]),
     verdict,
-    label: label + (race ? ' · ' + sourceLabel(trials) : ''),
+    label:
+      label +
+      (race ? ' · ' + sourceLabel(trials) : '') +
+      (race && verdict === 'pass'
+        ? trials.every((t) => t.evidence === 'receiver')
+          ? ' · Fixed independent trials only · 95% upper reference ' +
+            (100 * zeroEventReference(clear)).toFixed(1) +
+            '%'
+          : ' · No receiver risk bound'
+        : ''),
+    referenceUpper95:
+      race && verdict === 'pass' && trials.every((t) => t.evidence === 'receiver')
+        ? zeroEventReference(clear)
+        : null,
     evidence: trials.every((t) => t.evidence === 'receiver')
       ? 'receiver'
       : trials.some((t) => t.evidence === 'receiver')
@@ -235,6 +253,12 @@ export function resultCode(rows) {
 }
 export async function verify(config, kind = 'atomic') {
   const auto = config.rounds === 'auto'
+  if (config.allowRelayOnly && config.requireReceiverTiming) throw Error('Conflicting timing options')
+  config = {
+    ...config,
+    requireReceiverTiming: !!config.requireReceiverTiming || (auto && !config.allowRelayOnly),
+  }
+  let stopReason = null
   const limit = auto ? 60 : (config.rounds ?? 1)
   const minOverlapped = config.minOverlapped ?? Math.min(3, limit)
   if (!Number.isInteger(limit) || limit < 1 || limit > 60) throw Error('Choose 1–60 rounds or auto')
@@ -249,16 +273,25 @@ export async function verify(config, kind = 'atomic') {
       const t = await trial(config, kind, i, n)
       trials.push(t)
       if (t.verdict === 'pass') qualified++
-      if (auto && (t.verdict === 'fail' || qualified >= minOverlapped)) break
+      if ((auto || config.requireReceiverTiming) && t.verdict === 'fail') {
+        stopReason = 'failure'
+        break
+      }
+      if (script.race && config.requireReceiverTiming && t.receiverOverlap === null) {
+        stopReason = 'missing-receiver-timing'
+        break
+      }
+      if (auto && qualified >= minOverlapped) break
     }
     const row = summarizeTrials(trials, script.race, minOverlapped)
     rows.push(row)
-    if (auto && row.failed) break
+    if (stopReason) break
   }
   return {
     run: randomUUID(),
     kind,
     rounds: auto ? 'auto' : limit,
+    stopReason,
     roundsUsed: rows.map((r) => r.roundsUsed),
     requireReceiverTiming: !!config.requireReceiverTiming,
     targetCount: config.targets?.length ?? 1,

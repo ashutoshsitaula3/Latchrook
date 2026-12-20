@@ -1,3 +1,11 @@
+# Replay v4.3.0
+
+Auto mode now requires receiver windows. A count-only probe returns exit 2 at the first race trial without timing unless an actual failure was observed. For a diagnostic run with the old behavior, use `--allow-relay-only`. Fixed rounds keep their previous evidence policy unless strict timing is requested.
+
+- Reports include the stop reason. Strict runs stop early. Empty and disjoint timing arrays remain non-qualifying.
+- Clean instrumented scenarios show a fixed-sample reference to illustrate uncertainty. Adaptive runs do not establish a production risk bound.
+- Run `npm run gates` to compare policies and `node checks/cli-study.js` to verify the default through fresh CLI processes. GitHub Actions now runs the gates walkthrough.
+
 # Replay v4.2.0
 
 - The CLI now defaults to adaptive rounds. Pin `--rounds 6` for the previous fixed schedule. Auto stops at the first confirmed failure and reports the scenarios reached.

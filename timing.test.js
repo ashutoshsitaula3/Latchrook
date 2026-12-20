@@ -92,7 +92,15 @@ test('receiver windows qualify or veto a race, with explicit fallback for malfor
   t.after(() => rmSync(dir, { recursive: true, force: true }))
   observation = { count: 1 }
   const xml = dir + '/result.xml'
-  const cli = spawn(process.execPath, ['cli.js', target, target, '--junit', xml, '--annotations'])
+  const cli = spawn(process.execPath, [
+    'cli.js',
+    target,
+    target,
+    '--allow-relay-only',
+    '--junit',
+    xml,
+    '--annotations',
+  ])
   let stdout = '',
     stderr = ''
   cli.stdout.on('data', (x) => (stdout += x))

@@ -15,7 +15,7 @@
     "evidence": "node examples/evidence.js",
     "examples": "node examples/check.js"
   },
-  "version": "4.2.0",
+  "version": "4.3.0",
   "license": "MIT",
   "description": "Local webhook failure lab with measured retry overlap and SQLite receiver examples",
   "repository": "github:ashutoshsitaula3/Replay"

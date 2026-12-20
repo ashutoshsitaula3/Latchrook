@@ -23,25 +23,31 @@ async function gate(name, { targets, probe }, flags = []) {
   const report = JSON.parse(output)
   log(name + ' · exit ' + exit)
   for (const row of report.rows.slice(2))
-    log('  ' + row.name + ' · ' + row.roundsUsed + ' rounds · ' + row.label)
+    log(
+      '  ' +
+        row.name +
+        ' · ' +
+        row.roundsUsed +
+        (row.roundsUsed === 1 ? ' round · ' : ' rounds · ') +
+        row.label,
+    )
   if (err.includes('::warning')) log('  ' + err.split('\n').find((l) => l.includes('::warning')))
   recordings.push({
     name,
     exit,
     strict: report.requireReceiverTiming,
+    missing: report.stopReason === 'missing-receiver-timing',
     rounds: report.rounds,
     targets: report.targetCount,
-    rows: report.rows
-      .slice(2)
-      .map((r) => ({
-        name: r.name,
-        label: r.label,
-        used: r.roundsUsed,
-        na: r.na,
-        clear: r.noDuplicate,
-        failed: r.failed,
-        unknown: r.unknown,
-      })),
+    rows: report.rows.slice(2).map((r) => ({
+      name: r.name,
+      label: r.label,
+      used: r.roundsUsed,
+      na: r.na,
+      clear: r.noDuplicate,
+      failed: r.failed,
+      unknown: r.unknown,
+    })),
   })
   return { exit, report, err }
 }
@@ -49,11 +55,13 @@ const strict = ['--require-receiver-timing']
 await fixture(
   'unique',
   async (cfg) => {
-    const a = await gate('Count only', cfg, ['--rounds', '6'])
+    const b = await gate('Default timing policy', cfg)
+    assert.equal(b.exit, 2)
+    assert.deepEqual(b.report.roundsUsed, [1, 1, 1])
+    assert.match(b.err, /Adding timing to a probe/)
+    const a = await gate('Allow relay only', cfg, ['--allow-relay-only'])
     assert.equal(a.exit, 0)
     assert.match(a.err, /::warning/)
-    const b = await gate('Count only with strict timing', cfg, [...strict, '--rounds', '6'])
-    assert.equal(b.exit, 2)
   },
   true,
 )

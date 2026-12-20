@@ -1,4 +1,4 @@
-# Replay 4.2 · Webhook failure lab
+# Replay 4.3 · Webhook failure lab
 
 [![Integration tests](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml/badge.svg)](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml)
 
@@ -6,28 +6,35 @@ Replay tests whether a webhook receiver creates extra orders or loses work when 
 It records HTTP attempts, compares relay timing with receiver read-to-write intervals and checks committed effects through a count endpoint.
 Run it locally with Node.js 24 or explore the bundled offline demo. No runtime packages are required.
 
-[Recorded demo on GitHub Pages](https://ashutoshsitaula3.github.io/Replay/) · [Local test output](docs/test-output.txt)
+[Recorded demo on GitHub Pages](https://ashutoshsitaula3.github.io/Replay/?v=4.3.0#verify) · [Local test output](docs/test-output.txt)
 
 ## Try the CI gate
 
 Run `npm run gates` from the project root with Node 24. In the offline preview, open **Verify → CLI walkthrough** for a recorded comparison. The command runs the actual CLI against disposable SQLite databases.
 
-1. Compare **Count only** with **Count only with strict timing**. Both use six rounds. A relay-only success emits a warning and can still exit 0. Use `--require-receiver-timing` to require receiver windows in every race trial. Missing, invalid or incompatible timing makes that trial inconclusive. A duplicate or confirmed loss always wins.
-2. Inspect **1 ms receiver**. The CLI uses `--rounds auto` by default. It runs one sequential and one lost-response control, then collects qualifying rounds independently in each race scenario. Each race stops at the required number or 60 trials. A confirmed failure stops the entire adaptive run. Missing evidence is retained even if later trials qualify. JSON lists `roundsUsed` in scenario order. Unreached scenarios are omitted.
+1. Compare **Default timing policy** with **Allow relay only**. Both use the same count-only receiver in auto mode. The default stops at the first race trial without usable timing. The optional `--allow-relay-only` override can return exit 0 with a warning. Reserve it for exploration. A duplicate or confirmed loss takes precedence.
+2. Inspect **1 ms receiver**. The CLI uses `--rounds auto` by default. It runs one sequential and one lost-response control, then collects qualifying rounds independently in each race scenario. Each race stops at the required number or 60 trials. A confirmed failure stops the entire adaptive run. The report retains other unresolved evidence even if later trials qualify. The stopReason field records early failure or missing receiver timing. JSON lists `roundsUsed` in scenario order. Unreached scenarios are omitted.
 3. Compare **One process** and **Two processes**. The synchronous handler uses separate SQL statements to count and insert. A single event loop serializes the requests. Independent processes can both observe zero and insert into a shared SQLite table. Detection is probabilistic. No barrier or artificial delay is used in this fixture. Requests that found an existing order have a zero-length window because they skipped the insert.
 
 [Recorded command output](docs/gates.txt) · [Measured results](docs/adaptive.tsv)
 
 ### Results from the included study
 
-Run `node checks/measure.js` to repeat the experiment. These are local synthetic results, sensitive to CPU load and scheduling.
+Run `node checks/cli-study.js` to start the CLI with no policy flags and `node checks/measure.js` to compare policies through the Verify engine. Both use a zero-gap stale receiver with windows omitted. Hardware and scheduling affect the results.
+
+| Policy | Single session | Four in parallel |
+| --- | --- | --- |
+| Default auto, exit 2 | 100/100 | 100/100 |
+| Auto with relay override, exit 0 | 100/100 | 100/100 |
+| Fixed six rounds, exit 0 | 28/100 | 90/100 |
+
+[Direct CLI runs](docs/cli-study.tsv) include both control trials in the maximum round count. The engine study reports mean rounds per race scenario. In this experiment, a relay-only success on a latent race demonstrates the limit of measuring requests in flight.
 
 | Case | Observed results |
 | --- | --- |
-| Correct 1 ms handler | Exit 0 in 3/30 fixed six-round sessions and 100/100 adaptive sessions. The other 27 fixed runs were inconclusive. |
+| Correct 1 ms handler | Exit 0 in 12/30 fixed six-round sessions and 100/100 adaptive sessions |
 | Synchronous paired requests | 0/400 duplicate trials on one process and 22/400 on two processes |
-| Synchronous adaptive runs | One process reached the 60-round cap with exit 2. Two processes produced 99 failures and 1 inconclusive session out of 100. |
-| Zero-gap stale handler without timing | Exit 0 in 2/100 sequential sessions and 67/100 sessions at parallelism four, all using six fixed rounds. Strict mode returned exit 2 in all 10 control sessions. |
+| Synchronous adaptive runs | One process returned exit 2 in 1/1 sessions. Two processes produced 100/100 failures and 0/100 inconclusive sessions. |
 
 A paired trial is one event. An adaptive session can test many events before finding a duplicate. The session detection fraction is not an estimate of how often a production order would duplicate.
 
@@ -42,7 +49,7 @@ node cli.js --target "$A/orders" --target "$B/orders" --probe "$A/count" \
 
 Use a single probe that counts committed effects across **all** targets for the event. For multiple targets it must return a common clock declaration, for example `{"count":1,"clock":"epoch-ms","windows":[[1700000000000,1700000000001],[1700000000002,1700000000003]]}`. Use a shared epoch timebase such as `performance.timeOrigin + performance.now()` on one host. Raw `performance.now()` values from different processes are incomparable. Omit windows when clocks cannot be reconciled. The probe is responsible for combining compatible intervals. Replay rejects missing or inconsistent clock declarations on multi-target windows but cannot independently detect skew or dishonest data.
 
-Requests rotate through the targets within each trial, starting at the first. Attempt records use one-based instance numbers. Auto parallel batches default to one request per target for multiple targets. Single-target and fixed batches cycle through 6, 2 and 20. Auto retry offsets start at 25 ms as a spaced control, then use 0, 1, 2, 5 and 10 ms followed by zero-delay attempts. Explicit offset and concurrency overrides take precedence. Use a fixed round count for reproducible request budgets or to run every scenario after a failure. The dashboard continues to use fixed rounds.
+Requests rotate through the targets within each trial, starting at the first. Attempt records use one-based instance numbers. Auto parallel batches default to one request per target for multiple targets. Single-target and fixed batches cycle through 6, 2 and 20. Auto retry offsets start at 25 ms as a spaced control, then use 0, 1, 2, 5 and 10 ms followed by zero-delay attempts. Explicit offset and concurrency overrides take precedence. Use fixed rounds without strict timing to run the full schedule. Strict mode stops on a confirmed failure or the first race trial missing timing, including when the budget is fixed. The dashboard continues to use fixed rounds.
 
 ## Can two requests overlap without exercising a race?
 
@@ -65,8 +72,8 @@ npm run --silent examples
 
 ```text
 naive | exit 1 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | Duplicate found · receiver timing | Duplicate found · receiver timing
-unique | exit 0 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds · receiver timing | No duplicate observed in 5 overlapped rounds · receiver timing
-claim-first | exit 1 | Lost work confirmed | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds · relay overlap only | No duplicate observed in 4 overlapped rounds · relay overlap only
+unique | exit 0 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds · receiver timing · Fixed independent trials only · 95% upper reference 39.3% | No duplicate observed in 5 overlapped rounds · receiver timing · Fixed independent trials only · 95% upper reference 45.1%
+claim-first | exit 1 | Lost work confirmed | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds · relay overlap only · No receiver risk bound | No duplicate observed in 3 overlapped rounds · relay overlap only · No receiver risk bound
 ```
 
 These are sample results. Timing and overlap counts vary by machine. The example runner checks expected failures and exits successfully when all three receivers behave as expected.
@@ -101,11 +108,35 @@ Six rounds send 92 synthetic POSTs per receiver. The overlapping retry is schedu
 - **Lost work confirmed** requires an explicit trusted probe result with `{"count":0,"confirmedLost":true}`. Only use this optional flag with independent evidence of a terminal loss. A lagging count alone is insufficient.
 - The timeline shows elapsed milliseconds for the sender, time inside the relay before forwarding, and the upstream round trip until response headers arrive. Relay overlap is the common intersection of all upstream intervals. Connection setup and upstream queueing can overlap even when handler execution does not. A count is sampled once after the relay settles. Delayed writes can escape detection.
 
+### How much can a clean run tell you?
+
+A clean run describes the events tested. Replay selects overlapping rounds and varies timing and concurrency. A small number of clean rounds cannot exclude a rare race.
+
+When all race trials have receiver timing and the scenario passes, the label gives a **hypothetical fixed-sample reference**. With zero events in N independent trials, each with the same failure probability, the exact one-sided 95% upper limit is `1 - 0.05 ** (1/N)`. The [rule of three](https://www.statslab.cam.ac.uk/Dept/People/djsteaching/S1B-15-all-lectures.pdf#page=212) approximates this as `3/N` for large N. At N = 3 the exact reference is 63.2%. This is neither a confidence guarantee for an adaptive run nor an estimate of production risk. Relay-only and mixed scenarios get no numeric reference.
+
+Reproduce the reference values using `node --input-type=module -e "import {zeroEventReference as upper} from './verify.js'; for (const n of [3,30,60]) console.log(n,(100*upper(n)).toFixed(1))"`.
+
 ### Adding timing to a probe
 
 A probe can return `{"count":1,"windows":[[10,25],[12,27]]}` for one event. Record each interval from immediately before reading state to immediately after the write decision. Use one monotonic clock in milliseconds. The array accepts at most 64 pairs of finite numbers with start ≤ end. Reporting order is irrelevant. At least two intervals must intersect for a positive duration. Empty and singleton arrays provide no overlap. Never merge timestamps across unsynchronized processes.
 
-A trial reports `relayOverlap`, `receiverOverlap` (true, false or null), `evidence` (receiver or relay), and `windowStatus`. Absent or invalid windows fall back to **relay overlap only**. Malformed values are discarded and flagged. A summary with both sources is marked mixed. In the dashboard, open **Verify → Concurrent duplicates → Stale read → Read-to-write intervals**, then compare **Two processes**, which intentionally uses relay evidence alone.
+For one disposable receiver process, keep one array per event. This example assumes a local handler with a read-and-write function and an independent count query. Clear the map when the experiment ends.
+
+```js
+const intervals = new Map()
+async function handle(id) {
+  const start = performance.now()
+  await readAndWriteOrder(id)
+  const end = performance.now()
+  if (!intervals.has(id)) intervals.set(id, [])
+  intervals.get(id).push([start, end])
+}
+function probe(id) {
+  return { count: countCommittedOrders(id), windows: intervals.get(id) }
+}
+```
+
+A trial reports `relayOverlap`, `receiverOverlap` (true, false or null), `evidence` (receiver or relay), and `windowStatus`. Auto rejects missing, invalid or incompatible race windows. With the override, or with non-strict fixed rounds, Replay falls back to **relay overlap only**. Valid disjoint windows never qualify, even with the override. Malformed values are discarded and flagged. A summary with both sources is marked mixed. In the dashboard, open **Verify → Concurrent duplicates → Stale read → Read-to-write intervals**, then compare **Two processes**, which intentionally uses relay evidence alone.
 
 A relay can see simultaneous requests while the receiver serializes them. Probe counts, intervals and loss confirmations are supplied by the receiver and depend on accurate instrumentation. Even intersecting windows do not prove both requests observed the same state. Missing counts and bad responses remain inconclusive unless a failure was directly reported. Old saved reports keep their original labels.
 
@@ -147,7 +178,8 @@ Adapt the query to count actual committed effects. Counting incoming attempts or
 | --- | --- |
 | --init | Write a starter lab.private.json or specify an unused --config path |
 | --target and --probe | Repeat --target for up to 20 loopback URLs. One aggregate probe. Config keys targets and probe |
-| --require-receiver-timing | Make missing receiver evidence inconclusive. Config key requireReceiverTiming (boolean) |
+| --require-receiver-timing | Require timings even in fixed mode. Config key requireReceiverTiming (boolean). A false config value does not override the auto default. |
+| --allow-relay-only | Explicitly permit fallback in auto mode. Conflicts with required timing. Success emits a warning. |
 | --min-overlapped | Minimum qualifying race rounds, default min(3, round limit). Config key minOverlapped |
 | --junit | Write a JUnit XML report to an unused file |
 | --annotations | Emit GitHub Actions annotations on stderr and keep JSON on stdout |
@@ -232,6 +264,8 @@ Run one application per DATA_DIR, default data/. Stop before upgrading and back 
 | Child process study and forced overlap | `node checks/overlap-study.js` and docs/overlap-study.tsv |
 | Receiver timing validation and fallback labels | `node --test timing.test.js` |
 | Strict timing, early stop and multiple targets | `node --test adaptive.test.js` and `npm run gates` |
+| Direct CLI with default flags | `node checks/cli-study.js` and docs/cli-study.tsv |
+| Policy regression tests and reference calculation | `node --test policy.test.js` |
 | Paired trials and adaptive CLI policy | `node checks/measure.js` and docs/adaptive.tsv |
 | Four-case terminal walkthrough | `npm run --silent evidence` and docs/evidence.txt |
 | Dashboard API response times for 500 events and 500 orders | `node overview-bench.js` and overview-results.json |
@@ -240,7 +274,7 @@ Run one application per DATA_DIR, default data/. Stop before upgrading and back 
 | Container start and overview endpoint | See the container smoke step in .github/workflows/test.yml |
 | Static demo | `npm run capture` then `python checks/preview.py`. The deploy job uploads only site/index.html |
 
-The adaptive study uses the same Verify engine as the CLI. Lines beginning with # count individual paired trials. Exit columns count entire sessions. The 1 ms case is a configured timer, not a guaranteed runtime. The worker uses a fresh event for each trial. Compare results on your hardware before setting a CI policy.
+The adaptive study runs the synchronous, timing and policy groups concurrently. It uses the same Verify engine as the CLI. Lines beginning with # count individual paired trials. Exit columns count entire sessions. The 1 ms case is a configured timer, not a guaranteed runtime. The worker uses a fresh event for each trial. Compare results on your hardware before setting a CI policy.
 
 Each calibration cell runs 100 six-round Verify sessions. Each measurement worker talks to its own child process running a SQLite receiver. The parallelRuns column records simultaneous sessions within that worker. CELL_WORKERS sets independent concurrent cells (default 4). Use CELL_WORKERS=1 to reduce contention. Rows appear in completion order. The included runs shared the host with other checks. Timing outcomes can change between runs.
 
