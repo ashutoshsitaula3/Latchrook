@@ -1,3 +1,6 @@
+#!/usr/bin/env node
+import { sqliteCounter, commandCounter } from './probes.js'
+import { search } from './search.js'
 import { parseArgs } from 'node:util'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { localUrl, outgoing } from './wire.js'
@@ -71,6 +74,7 @@ function junit(report) {
 }
 async function main() {
   const strings = [
+    'sqlite', 'table', 'column', 'probe-command', 'probe-input', 'settle-ms', 'schedules',
     'config',
     'rounds',
     'seed',
@@ -92,10 +96,33 @@ async function main() {
       'allow-relay-only': { type: 'boolean' },
       'require-receiver-timing': { type: 'boolean' },
       header: { type: 'string', multiple: true },
+      help: { type: 'boolean', short: 'h' },
       init: { type: 'boolean' },
       annotations: { type: 'boolean' },
     },
   })
+  if (v.help) {
+    console.log(`Latchrook 5 · Webhook race testing
+  latchrook [verify] TARGET [COUNT_URL] [--rounds auto|1..60]
+  latchrook search TARGET [COUNT_URL] [--schedules 1..60] [--seed N]
+  latchrook replay-run ID TARGET [COUNT_URL]
+Use --target URL repeatedly instead of TARGET to exercise multiple local instances.
+Choose --probe URL, --sqlite PATH [--table orders --column event], or
+--probe-command PATH (trusted local Node script, receives event ID as argv[2]).
+--probe-input FILE grants that helper read access to a local file (argv[3]).
+--settle-ms 1..2000 (30 by default), --concurrency 2..50, --delay 0..50
+--min-overlapped N, --allow-relay-only, --require-receiver-timing
+--config PATH, --init, --body-file PATH, --preset none|stripe|standard
+--offset MS (verify only), --header Name:value, --annotations, --junit PATH
+Search sends extra requests to reduce failures. Use disposable local data.
+0 no duplicate observed · 1 duplicate or confirmed loss · 2 inconclusive/error`)
+    return
+  }
+  const mode = ['search','replay-run','verify'].includes(positionals[0]) ? positionals.shift() : 'verify'
+  const replayId = mode === 'replay-run' ? positionals.shift() : undefined
+  if (mode === 'replay-run' && !replayId) usage('Provide a saved failure ID.')
+  if (mode !== 'verify' && (v.rounds || v.offset)) usage('Search uses --schedules and --delay.')
+  if (mode !== 'search' && v.schedules) usage('--schedules requires search.')
   if (v.init) {
     const path = v.config || 'lab.private.json'
     const template = {
@@ -149,7 +176,15 @@ async function main() {
     (typeof template !== 'string' || template.length > 16384 || !template.includes('{{event_id}}'))
   )
     usage('Body template must include {{event_id}} and fit within 16,384 characters.')
+  const sqlite = v.sqlite ?? file.sqlite
+  const helper = v['probe-command']
+  if (v['probe-input'] && !helper) usage('--probe-input requires --probe-command.')
+  if ([probe, sqlite, helper].filter(Boolean).length > 1) usage('Select a single probe.')
+  if (!sqlite && (v.table || v.column)) usage('Table and column require --sqlite.')
+  if (mode !== 'verify' && !probe && !sqlite && !helper) usage('Search requires a count probe.')
   const cfg = {
+    settleMs: integer('settle-ms', 1, 2000, 30),
+    probeKind: sqlite ? 'sqlite' : helper ? 'command' : probe ? 'http' : 'none',
     allowRelayOnly: !!v['allow-relay-only'],
     target: targets[0],
     targets,
@@ -165,8 +200,8 @@ async function main() {
       file.minOverlapped ?? Math.min(3, requested === 'auto' ? 60 : Number(requested)),
     ),
     seed: integer('seed', 0, 4294967295, 7),
-    delay: integer('delay', 0, 50, 0),
-    concurrency: integer('concurrency', 2, 20),
+    delay: integer('delay', 0, 50, mode === 'search' ? 8 : 0),
+    concurrency: integer('concurrency', 2, 50),
     offset: integer('offset', 0, 1000),
     preset: v.preset || file.preset,
     signingKey: v.secret || process.env.LATCHROOK_SIGNING_SECRET || process.env.REPLAY_SIGNING_SECRET || file.secret,
@@ -185,18 +220,31 @@ async function main() {
         : 'Check --preset and the disposable signing secret. Use none, stripe or standard.',
     )
   }
-  const report = await verify(cfg, 'custom')
+  let counter, report
+  try {
+    if (sqlite) {
+      counter = sqliteCounter(sqlite, v.table ?? file.table, v.column ?? file.column)
+      cfg.counter = counter.read
+    } else if (helper) cfg.counter = commandCounter(helper, 1500, v['probe-input'])
+  } catch { usage('Cannot open the local probe. Check file and column names.') }
+  try {
+    report = mode === 'verify' ? await verify(cfg, 'custom')
+      : await search(cfg, integer('schedules', 1, 60, 10), replayId)
+  } finally { counter?.close() }
+  if (report.summary) console.error(report.summary + ' · run ' + report.run)
   if (v.junit)
     try {
       writeFileSync(v.junit, junit(report), { flag: 'wx' })
     } catch {
       usage('Cannot create --junit report. Choose a writable, unused path.')
     }
-  const relayOnly = (r) => r.receiverTimedRounds < r.roundsUsed && report.rows.indexOf(r) >= 2
+  const relayOnly = (r) => r.receiverTimedRounds < r.roundsUsed && (mode !== 'verify' || report.rows.indexOf(r) >= 2)
   if (report.stopReason === 'missing-receiver-timing')
     console.error(
       'Latchrook: receiver timing required. See README.md → Adding timing to a probe for the windows snippet. Stopped at the first race trial without usable timing.',
     )
+  else if (report.requireReceiverTiming && report.rows.some(relayOnly))
+    console.error('Latchrook: receiver timing missing. Counts can expose duplicates but cannot verify a race.')
   else if (report.rows.some(relayOnly))
     console.error(
       'Latchrook: relay overlap only for some race attempts. Receiver concurrency is unverified. Use --require-receiver-timing for a strict gate.',

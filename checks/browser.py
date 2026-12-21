@@ -20,6 +20,12 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as driver:
             page.set_default_timeout(25000)
             page.goto(origin)
             page.wait_for_selector(".online")
+            assert page.get_by_role("heading",name="Webhook race testing").is_visible()
+            page.keyboard.press("Tab")
+            assert page.evaluate("document.activeElement.id") == "skip"
+            page.keyboard.press("Enter")
+            assert page.evaluate("document.activeElement.tagName") == "MAIN"
+            page.click('nav [href="#deliveries"]')
             page.click("[data-action=demo]")
             page.locator("#history .entry").filter(has_text="Duplicate ignored").last.wait_for()
             page.click("[data-action=resend]")
@@ -59,8 +65,15 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as driver:
             page.click(".x")
             page.click('[href="#guide"]')
             page.get_by_text("Send a checkout event").wait_for()
-            page.click('[href="#verify"]')
+            page.click('nav [href="#verify"]')
             page.click("#compare")
+            page.get_by_text("6 orders observed").wait_for()
+            assert page.locator(".outcome").count() == 2
+            page.locator('[data-open="0"]').focus()
+            page.keyboard.press("Enter")
+            page.get_by_text("1 order observed", exact=True).wait_for()
+            assert page.locator(".runCard").evaluate("(e) => e === document.activeElement")
+            page.locator('[data-open="1"]').click()
             page.get_by_text("6 orders observed").wait_for()
             assert page.locator(".badge.fail").count() == 2
             page.locator(".timingNote details summary").click()

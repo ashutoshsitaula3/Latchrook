@@ -26,7 +26,7 @@ function open(path) {
 function migrate(conn, steps) {
   conn.atomic(() => {
     const version = conn.one('PRAGMA user_version').user_version
-    if (version > 4) throw Error('Database is newer than this build')
+    if (version > steps.at(-1)[0]) throw Error('Database is newer than this build')
     for (const [n, step] of steps) {
       if (version < n) {
         step()
@@ -98,6 +98,13 @@ export function openQueue(
         q.run('UPDATE requests SET expires=?', Date.now() + 86400000)
       },
     ],
+    [5, () => q.db.exec(`
+      ALTER TABLE runs ADD COLUMN seed INTEGER;
+      ALTER TABLE runs ADD COLUMN schedule TEXT;
+      ALTER TABLE runs ADD COLUMN probe_kind TEXT;
+      ALTER TABLE runs ADD COLUMN evidence TEXT;
+      ALTER TABLE runs ADD COLUMN verdict INTEGER;
+    `)],
   ])
   function once(route, token, input, fn) {
     if (!token) return fn()

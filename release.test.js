@@ -63,7 +63,11 @@ test('CLI init, validation, JUnit and annotations', async (t) => {
   assert.match(readFileSync(dir + '/test.xml', 'utf8'), /failures="0" errors="0"/)
   const report = JSON.parse(run.stdout)
   assert.ok(report.rows[3].noDuplicate >= 3)
-  assert.ok(report.rows[3].na > 0)
+  const retry = report.rows[3]
+  assert.equal(retry.na, retry.trials.filter(t => t.verdict === 'na').length)
+  const injected = summarizeTrials([{ verdict: 'na' }, ...Array(3).fill({ verdict: 'pass' })], true, 3)
+  assert.equal(injected.na, 1)
+  assert.equal(injected.verdict, 'pass')
 })
 test('5 ms stale read exits 1, 16 ms unique index exits 0, crashed claim exits 1', () => {
   const lines = execFileSync(process.execPath, ['examples/check.js'], { encoding: 'utf8' })

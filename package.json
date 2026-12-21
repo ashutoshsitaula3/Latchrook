@@ -13,10 +13,22 @@
     "prune": "node prune.js",
     "gates": "node examples/gates.js",
     "evidence": "node examples/evidence.js",
-    "examples": "node examples/check.js"
+    "examples": "node examples/check.js",
+    "corpus": "node checks/corpus.js"
   },
-  "version": "4.4.0",
+  "version": "5.0.0",
   "license": "MIT",
-  "description": "Local webhook failure lab with measured retry overlap and SQLite receiver examples",
-  "repository": "github:ashutoshsitaula3/Latchrook"
+  "description": "Webhook race testing with local count probes and reproducible delivery schedules",
+  "repository": "github:ashutoshsitaula3/Latchrook",
+  "bin": {
+    "latchrook": "cli.js"
+  },
+  "files": [
+    "*.js",
+    "!*.test.js",
+    "public",
+    "examples",
+    "docs/rook.svg",
+    "CHANGELOG.md"
+  ]
 }

@@ -1,6 +1,6 @@
 # Security and supported use
 
-Latchrook is intended for one trusted user on a development machine. The current 4.x line is the maintained release. The browser demo is a recorded, self-contained HTML file.
+Latchrook is intended for one trusted user on a development machine. The current 5.x line is the maintained release. The browser demo is a recorded, self-contained HTML file.
 
 ## Boundaries
 
@@ -14,3 +14,7 @@ Latchrook is intended for one trusted user on a development machine. The current
 ## Reporting
 
 Use GitHub private vulnerability reporting if enabled. Otherwise contact the maintainer privately before publishing sensitive details. Include the affected version, operating system, expected behavior and a minimal synthetic reproduction. Do not send access tokens, database dumps or real webhook payloads.
+
+## Probes
+
+Use an isolated database copy or disposable local store. SQLite counters use a read-only connection and bound event IDs. Never run an untrusted helper. A command probe is user-supplied code running locally. Node permissions and a timeout limit accidents but do not sandbox malicious code or guarantee that a helper cannot access a network. Select a single input file, never an entire directory. HTTP probes must be side-effect free. Saved plans omit URLs and secrets, but exported evidence can still contain sensitive operational details.

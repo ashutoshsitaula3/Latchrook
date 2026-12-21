@@ -4,3 +4,4 @@ data
 .git
 node_modules
 *.private.json
+.latchrook

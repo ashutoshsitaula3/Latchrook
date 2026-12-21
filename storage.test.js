@@ -47,7 +47,7 @@ test('upgrades v3, expires keys and prunes only old completed records', (t) => {
   q.run("INSERT INTO requests VALUES('a','key','x','123')")
   q.db.close()
   q = openQueue(path)
-  assert.equal(q.one('PRAGMA user_version').user_version, 4)
+  assert.equal(q.one('PRAGMA user_version').user_version, 5)
   assert.equal(
     q.once('a', 'key', 'x', () => 5),
     123,
@@ -62,7 +62,7 @@ test('upgrades v3, expires keys and prunes only old completed records', (t) => {
   q.finish(j, 200, 'ok', 1)
   q.create({}, 'healthy', 'shop')
   q.run('UPDATE events SET created=1')
-  q.run("INSERT INTO runs VALUES('old',1,'atomic','{}')")
+  q.run("INSERT INTO runs(id,at,kind,report) VALUES('old',1,'atomic','{}')")
   const r = openReceiver(dir + '/shop.sqlite')
   r.receive(old, { order_id: 'keep' }, 'healthy')
   const prune = (...args) =>
@@ -133,6 +133,7 @@ test('CLI custom config, exit codes 0 and 2, seeded timing and unique rounds', a
       'cli.js',
       '--config',
       dir + '/config.json',
+      '--allow-relay-only',
       '--body-file',
       dir + '/template.json',
       '--secret',

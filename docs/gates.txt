@@ -10,5 +10,6 @@ Allow relay only · exit 0
 One process · exit 2
   Concurrent duplicates · 60 rounds · Inconclusive · insufficient overlap · receiver timing
   Overlapping retry · 60 rounds · Inconclusive · insufficient overlap · receiver timing
-Two processes · exit 1
-  Concurrent duplicates · 39 rounds · Duplicate found · receiver timing
+Two processes · exit 2
+  Concurrent duplicates · 60 rounds · Inconclusive · insufficient overlap · receiver timing
+  Overlapping retry · 60 rounds · Inconclusive · insufficient overlap · receiver timing

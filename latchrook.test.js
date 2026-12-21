@@ -340,7 +340,9 @@ test('burst and demo retain the original response when resubmitted', async () =>
 })
 test('shared SQLite fixture, stored evidence and trial history', async () => {
   const report = await api('verify', { kind: 'shared', rounds: 3, delay: 2 }, 200)
-  assert.ok(report.rows.every((r) => r.clear === 3))
+  assert.ok(report.rows.every(r => r.trials.every(t => t.count === 1)))
+  assert.deepEqual(report.rows.map(r => r.clear), [3, 3, 0, 0])
+  assert.equal(report.exitCode, 2)
   assert.equal(new Set(report.rows.flatMap((r) => r.trials.map((t) => t.id))).size, 12)
   assert.ok((await api('runs')).some((r) => r.id === report.run))
   assert.deepEqual(await api('run?id=' + report.run), report)

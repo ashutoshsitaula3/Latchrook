@@ -1,3 +1,3 @@
 naive | exit 1 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | Duplicate found · receiver timing | Duplicate found · receiver timing
 unique | exit 0 | No duplicate observed in 6 rounds | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds · receiver timing · Fixed independent trials only · 95% upper reference 39.3% | No duplicate observed in 5 overlapped rounds · receiver timing · Fixed independent trials only · 95% upper reference 45.1%
-claim-first | exit 1 | Lost work confirmed | No duplicate observed in 6 rounds | No duplicate observed in 6 overlapped rounds · relay overlap only · No receiver risk bound | No duplicate observed in 3 overlapped rounds · relay overlap only · No receiver risk bound
+claim-first | exit 1 | Lost work confirmed | No duplicate observed in 6 rounds | Inconclusive · missing evidence · relay overlap only | Inconclusive · missing evidence · relay overlap only

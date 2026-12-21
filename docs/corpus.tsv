@@ -1,0 +1,14 @@
+# {"node":"v24.24.0","platform":"linux","arch":"x64","cpu":"INTEL(R) XEON(R) PLATINUM 8573C","n":10}
+fixture	processes	expected	sessions	exit0	exit1	exit2	falsePositives	missedBugs	exit1Lower95	exit1Upper95	medianDetectionMs
+no-unique	1	1	10	0	10	0	0	0	0.6915	1.0000	14.8
+double-write	1	1	10	0	10	0	0	0	0.6915	1.0000	13.9
+ack-then-apply	1	1	10	0	10	0	0	0	0.6915	1.0000	29.4
+split-write	1	1	10	0	10	0	0	0	0.6915	1.0000	131.1
+claim-first	1	1	10	0	10	0	0	0	0.6915	1.0000	129.7
+stale-barrier	1	1	10	0	10	0	0	0	0.6915	1.0000	148.8
+naive	1	1	10	0	10	0	0	0	0.6915	1.0000	92.8
+unique	1	0	10	10	0	0	0	0	0.0000	0.3085	-
+correct-barrier	1	0	10	10	0	0	0	0	0.0000	0.3085	-
+stale-latent	1	2	10	0	0	10	0	0	0.0000	0.3085	-
+sync-two-instance	1	2	10	0	0	10	0	0	0.0000	0.3085	-
+sync-two-instance	2	1	10	0	10	0	0	0	0.6915	1.0000	607.5

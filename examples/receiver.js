@@ -12,6 +12,7 @@ if (mode === 'sync-two-instance') {
   await startSync()
 } else {
   const modes = [
+    'no-unique', 'double-write', 'ack-then-apply', 'split-write',
     'naive',
     'unique',
     'claim-first',
@@ -27,7 +28,8 @@ if (mode === 'sync-two-instance') {
   const windows = new Map(),
     gates = new Map(),
     audit = new Map()
-  const stale = mode === 'naive' || mode.startsWith('stale')
+  const broken = ['no-unique','double-write','ack-then-apply','split-write'].includes(mode)
+  const stale = broken || mode === 'naive' || mode.startsWith('stale')
   function quiet(id) {
     let gate = gates.get(id)
     if (!gate) {
@@ -80,6 +82,26 @@ if (mode === 'sync-two-instance') {
         return res.destroy()
       }
       if (!db.prepare('INSERT OR IGNORE INTO claims VALUES (?)').run(id).changes) return res.end()
+    }
+    if (broken) {
+      const write = () => db.prepare('INSERT INTO orders VALUES (?)').run(id)
+      if (mode === 'ack-then-apply') {
+        res.end()
+        setTimeout(write, 12)
+        return
+      }
+      if (mode === 'split-write') {
+        // A write before a separate completion marker leaves retries unprotected.
+        if (!db.prepare('SELECT 1 FROM claims WHERE event=?').get(id)) {
+          write()
+          await quiet(id)
+          db.prepare('INSERT OR IGNORE INTO claims VALUES (?)').run(id)
+        }
+      } else {
+        write()
+        if (mode === 'double-write') write()
+      }
+      return res.end()
     }
     const start = performance.now()
     const exists = count.get(id).count > 0

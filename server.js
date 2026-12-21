@@ -225,11 +225,16 @@ const server = createServer(async (req, res) => {
         return send(
           queue.once(path, key, input, () => {
             queue.run(
-              'INSERT INTO runs VALUES(?,?,?,?)',
+              'INSERT INTO runs(id,at,kind,report,seed,schedule,probe_kind,evidence,verdict) VALUES(?,?,?,?,?,?,?,?,?)',
               result.run,
               result.at,
               result.kind,
               JSON.stringify(result),
+              result.seed,
+              JSON.stringify({ rounds, delay }),
+              result.probeKind,
+              JSON.stringify(result.rows.map(row => row.evidence)),
+              result.exitCode,
             )
             return result
           }),

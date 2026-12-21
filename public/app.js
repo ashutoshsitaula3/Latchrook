@@ -82,13 +82,18 @@ function message(text) {
   timer = setTimeout(() => ($('#toast').hidden = true), 3200)
 }
 function navigate() {
-  tab = ['orders', 'guide', 'verify'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'deliveries'
+  tab = ['orders', 'guide', 'deliveries'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'verify'
   modal.close()
-  for (const a of document.querySelectorAll('nav a')) a.classList.toggle('selected', a.hash === '#' + tab)
+  for (const a of document.querySelectorAll('nav a')) {
+    const current = a.hash === '#' + tab
+    a.classList.toggle('selected', current)
+    if (current) a.setAttribute('aria-current','page')
+    else a.removeAttribute('aria-current')
+  }
   const [title, desc] = {
-    deliveries: ['Deliveries', 'Inspect webhook attempts, resend events and trace failures.'],
+    deliveries: ['Reference sender', 'Inspect webhook attempts, resend events and trace failures.'],
     orders: ['Orders', 'One row per order saved by the built-in shop.'],
-    verify: ['Latchrook Verify', 'Test whether repeated deliveries create extra orders.'],
+    verify: ['Webhook race testing', 'Can concurrent deliveries turn one event into multiple orders?'],
     guide: ['API guide', 'Send test orders from your terminal or another local application.'],
   }[tab]
   $('#heading').innerHTML =
@@ -121,7 +126,8 @@ curl -X POST ${apiOrigin}/api/resend -H 'Content-Type: application/json' -d '{"i
 <pre>curl -X POST ${apiOrigin}/api/burst -H 'Content-Type: application/json' -d '{"copies":25}'</pre>
 <h3>Verify a local receiver</h3>
 <p>From the project directory use two loopback endpoints you control. This sends synthetic test orders. The optional count probe gets an event_id query parameter and returns a JSON count. Matching HTTP statuses alone cannot establish that the receiver wrote one order.</p>
-<pre>npm run verify -- http://127.0.0.1:4000/orders http://127.0.0.1:4000/count --rounds 6</pre>
+<pre>npm run verify -- http://127.0.0.1:4000/orders http://127.0.0.1:4000/count --rounds auto</pre>
+<h3>Find duplicates without a count endpoint</h3><p>Start the disposable example with <code>node examples/shop.js</code>. In a second terminal, run this command from the same folder. It sends real test events and opens the database read-only.</p><pre>node cli.js search http://127.0.0.1:4000/orders --sqlite demo.sqlite</pre><p>A duplicate returns exit 1. An uninstrumented receiver without a duplicate returns exit 2. Saved plans omit credentials and endpoint URLs.</p>
 <p>For signing presets, payload templates and exact CLI options, see README.md. The live app stores reports locally. Use Verify to compare saved runs.</p>
 <h3>Failure scenarios</h3>${Object.keys(labels)
   .map((k) => '<p><code>' + k + '</code> · ' + help[k] + '</p>')
@@ -427,7 +433,44 @@ function receiverChart(row, summary) {
  <details><summary>Read-to-write intervals (${windows.length})</summary>
  <p>Receiver clock, in reporting order. Each bar shows one handler’s interval.</p>${bars}</details></section>`
 }
+function raceSummary() {
+  const panel = $('#raceSummary')
+  panel.hidden = reports.length !== 3 || reports[1].kind !== 'racy'
+  if (panel.hidden) return
+  const selected = chosen === 2 ? round : 0
+  const stale = reports[1].rows[2].trials[selected]
+  const atomic = reports[0].rows[2].trials[selected]
+  const card = (sample, k, title, explanation) => {
+    const total = sample.attempts.length
+    const count = sample.count
+    const ink = sample.verdict === 'fail' ? '#ff997e' : sample.verdict === 'pass' ? '#6de1bb' : '#d4c9ff'
+    const y = (i,n) => n === 1 ? 48 : 10 + i * 76 / (n - 1)
+    const marks = Array.from({length:total}, (_,i) => {
+      const a = y(i,total), b = y(i % (count || 1),count || 1)
+      return `<path d="M9 ${a} C78 ${a} 66 ${b} 140 ${b}" fill="none" stroke="${ink}" opacity=".65" stroke-width="1.8"/>
+        <circle cx="8" cy="${a}" r="3" fill="#dcd6ff"/>`
+    }).join('')
+    const orders = Array.from({length:count || 0},(_,i) =>
+      `<rect x="139" y="${y(i,count)-4}" width="12" height="8" rx="2" fill="${ink}"/>`).join('')
+    return `<button class="outcome" style="--ink:${ink}" data-open="${k}" aria-pressed="${receiverIndex === k && chosen === 2}">
+      <span><small>${title}</small><strong>${count ?? '?'} ${count === 1 ? 'order' : 'orders'}</strong>
+      <span>${explanation}</span><em>Inspect requests ↓</em></span>
+      <svg viewBox="0 0 160 96" aria-hidden="true">${marks}${orders}</svg></button>`
+  }
+  panel.innerHTML = `<div class="raceMeta"><b>${snapshot ? 'Recorded' : 'Local'} experiment</b> Concurrent duplicates · Round ${selected+1} · ${stale.attempts.length} requests per receiver</div>
+    <div class="outcomes">${card(stale,1,'Stale read','Check before waiting')}${card(atomic,0,'Atomic insert','Enforce uniqueness at write')}</div>
+    <p>Each dot represents a request. Each block represents a saved order. Select a result to inspect the timing.</p>`
+  for (const button of panel.querySelectorAll('button')) button.onclick = () => {
+    receiverIndex = Number(button.dataset.open)
+    chosen = 2
+    round = selected
+    drawRun()
+    $('.runCard').focus()
+    $('.runCard').scrollIntoView({ block:'start' })
+  }
+}
 function drawRun() {
+  raceSummary()
   const report = reports[receiverIndex],
     summary = report.rows[chosen],
     row = summary.trials[round]
@@ -452,7 +495,7 @@ function drawRun() {
    )
    .join('')}
    <p>Relay timing includes network waits. Receiver timing covers the interval from reading an event to handling its write.</p></div>
- <article class="runCard">
+ <article class="runCard" tabindex="-1" aria-label="Trial details">
  <div class="eyebrow">${names[report.kind]} · ${date(report.at)}</div>
  <h2>${row.name}</h2>
  <div class="readout ${summary.verdict}"><b>${summary.label}</b>
@@ -462,6 +505,7 @@ function drawRun() {
  <label>Inspect round<select id="trial">${summary.trials.map((t, i) => `<option value="${i}" ${i === round ? 'selected' : ''}>${i + 1} · ${t.attempts.length} requests${t.offset === null ? '' : ' · ' + t.offset + ' ms offset'} · ${t.count ?? '?'} effects</option>`).join('')}</select></label>
  <b>${row.count === null ? 'Count unavailable' : row.count + ' ' + (row.count === 1 ? 'order' : 'orders') + ' observed'}</b>
  <p>${row.label ?? ''} · ${row.reason} ${row.signal} (weak signal only).</p>
+ ${row.samples?.length && report.kind === 'custom' ? '<p>Count samples · ' + row.samples.join(' → ') + ' · ' + esc(row.sampleStatus) + '</p>' : ''}
  ${receiverChart(row, summary)}
  <h3>Relay overlap · ${row.overlapMs} ms</h3>
  <p class="legend"><span>Sender</span><span>Relay delay</span><span>Receiver round trip</span></p>
@@ -558,9 +602,10 @@ async function runCheck(custom = false) {
 $('#compare').onclick = () => runCheck()
 $('#external').onclick = () => runCheck(true)
 if (snapshot) {
-  $('#settings').hidden = true
+  $('.labHead').hidden = true
   void runCheck()
 } else historyMenu().catch(() => {})
+$('#skip').onclick = () => $('main').focus()
 window.onhashchange = navigate
 let dirty = false
 navigate()

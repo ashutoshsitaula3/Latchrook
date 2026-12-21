@@ -1,3 +1,13 @@
+# Latchrook v5.0.0
+
+**Breaking change** Fixed rounds now require receiver timing, just like auto. A count-only race without a duplicate returns 2. Use `--allow-relay-only` only for explicit diagnostics. Fixed rounds normally collect the entire report. Explicit strict mode and auto stop on the first missing timing or failure.
+
+- Search local receivers with a seeded plan, reduce a failing batch and rerun it with fresh event IDs.
+- Query SQLite read-only, read a local helper's count or resample HTTP probes.
+- Start in Verify, compare the first concurrent batch and inspect real request intervals.
+- Queue schema 5 adds report metadata. Stop the app and back up the data directory before opening it. Use the backup for a downgrade. Receiver schema remains 4.
+- Retains earlier signing, route and CLI compatibility aliases. See the README for limitations.
+
 # Latchrook v4.4.0
 
 Use **Resend event** in the dashboard or POST to `/api/resend`. Both the new endpoint and its legacy alias share the same stored idempotency keys. Internal deliveries use `x-latchrook-time` and `x-latchrook-signature`. Older signed requests remain supported. Use `LATCHROOK_SIGNING_SECRET` for CLI signing.

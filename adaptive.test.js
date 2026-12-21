@@ -33,7 +33,9 @@ test('relay fallback warns once and strict mode refuses uninstrumented rounds', 
     'unique',
     async ({ targets, probe }) => {
       const args = [...targets, probe, '--rounds', '6', '--annotations']
-      const a = await cli(...args)
+      const fixed = await cli(...args)
+      assert.equal(fixed.exit, 2)
+      const a = await cli(...args, '--allow-relay-only')
       assert.equal(a.exit, 0)
       assert.match(a.err, /::warning title=Latchrook Concurrent/)
       assert.equal(a.err.match(/Receiver concurrency is unverified/g).length, 1)

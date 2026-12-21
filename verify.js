@@ -1,3 +1,4 @@
+import { settle } from './probes.js'
 import { randomUUID } from 'node:crypto'
 import { signed, localUrl, outgoing } from './wire.js'
 import { exchange } from './relay.js'
@@ -64,13 +65,13 @@ export async function trial(config, kind, index, n = 0) {
   let seed = ((config.seed ?? 7) + n * 997 + index * 17) >>> 0
   const plans = steps.map((step, i) => {
     seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
-    const delay = Math.floor((seed / 4294967296) * ((config.delay ?? 0) + 1))
+    const delay = config.schedule ? config.schedule.delays[i] + (i ? config.schedule.offset : 0) : Math.floor((seed / 4294967296) * ((config.delay ?? 0) + 1))
     const shop = kind === 'shared' && i % 2 ? config.second : config.shop
     return {
       step,
       body,
       delay,
-      url: external ? localUrl(targets[i % targets.length]) : shop + '/fixture',
+      url: external ? localUrl(targets[config.schedule?.order[i] ?? (i % targets.length)]) : shop + '/fixture',
       headers: external
         ? outgoing(config, id, body)
         : {
@@ -81,30 +82,36 @@ export async function trial(config, kind, index, n = 0) {
     }
   })
   const attempts = await exchange(plans, offset)
-  if (external && targets.length > 1) attempts.forEach((a, i) => (a.instance = 1 + (i % targets.length)))
+  if (external && targets.length > 1) attempts.forEach((a, i) => (a.instance = 1 + (config.schedule?.order[i] ?? (i % targets.length))))
   let observed = timing()
   let count = null,
     confirmedLost = false
-  if (!external || config.probe) {
+  async function read() {
+    if (external && config.counter) return config.counter(id)
+    const endpoint = new URL(external ? localUrl(config.probe) : config.shop + '/probe')
+    const opts = { redirect: 'manual', signal: AbortSignal.timeout(2000) }
+    if (external) endpoint.searchParams.set('event_id', id)
+    else Object.assign(opts, {
+      method: 'POST', body, headers: signed(config.secret, body, randomUUID(), kind),
+    })
+    const res = await fetch(endpoint, opts)
+    if (res.ok) return res.json()
+    await res.body?.cancel()
+  }
+  let sampling = { status: 'absent', counts: [] }
+  if (external && (config.probe || config.counter)) sampling = await settle(read, config.settleMs)
+  if (!external) {
+    // Built-in probes read synchronous, committed fixtures.
     try {
-      const endpoint = new URL(external ? localUrl(config.probe) : config.shop + '/probe')
-      const opts = { redirect: 'manual', signal: AbortSignal.timeout(2000) }
-      if (external) endpoint.searchParams.set('event_id', id)
-      else
-        Object.assign(opts, {
-          method: 'POST',
-          body,
-          headers: signed(config.secret, body, randomUUID(), kind),
-        })
-      const res = await fetch(endpoint, opts)
-      if (res.ok) {
-        const observation = await res.json()
-        observed = probeTiming(observation, targets.length > 1)
-        const value = observation.count
-        confirmedLost = value === 0 && observation.confirmedLost === true
-        if (Number.isSafeInteger(value) && value >= 0) count = value
-      } else await res.body?.cancel()
+      const sample = await read()
+      if (Number.isSafeInteger(sample?.count) && sample.count >= 0)
+        sampling = { sample, status: 'fixture', counts: [sample.count] }
     } catch {}
+  }
+  if (sampling.sample) {
+    observed = probeTiming(sampling.sample, targets.length > 1)
+    count = sampling.sample.count
+    confirmedLost = count === 0 && sampling.sample.confirmedLost === true
   }
   const overlapMs = Math.max(
     0,
@@ -134,7 +141,7 @@ export async function trial(config, kind, index, n = 0) {
       : !complete
         ? 'Missing or unsuccessful response.'
         : count === null
-          ? 'No valid probe count.'
+          ? sampling.status === 'unstable' ? 'Probe did not stabilize.' : 'No valid probe count.'
           : !count
             ? 'No effect observed yet.'
             : script.race && !overlap
@@ -152,6 +159,8 @@ export async function trial(config, kind, index, n = 0) {
     overlap,
     count,
     signal,
+    samples: sampling.counts,
+    sampleStatus: sampling.status,
     reason: missingTiming && complete && count === 1 ? 'Receiver timing required.' : reason,
     confirmedLost,
     label:
@@ -254,9 +263,10 @@ export function resultCode(rows) {
 export async function verify(config, kind = 'atomic') {
   const auto = config.rounds === 'auto'
   if (config.allowRelayOnly && config.requireReceiverTiming) throw Error('Conflicting timing options')
+  const earlyStop = auto || config.requireReceiverTiming
   config = {
     ...config,
-    requireReceiverTiming: !!config.requireReceiverTiming || (auto && !config.allowRelayOnly),
+    requireReceiverTiming: !config.allowRelayOnly,
   }
   let stopReason = null
   const limit = auto ? 60 : (config.rounds ?? 1)
@@ -273,11 +283,11 @@ export async function verify(config, kind = 'atomic') {
       const t = await trial(config, kind, i, n)
       trials.push(t)
       if (t.verdict === 'pass') qualified++
-      if ((auto || config.requireReceiverTiming) && t.verdict === 'fail') {
+      if (earlyStop && t.verdict === 'fail') {
         stopReason = 'failure'
         break
       }
-      if (script.race && config.requireReceiverTiming && t.receiverOverlap === null) {
+      if (earlyStop && script.race && config.requireReceiverTiming && t.receiverOverlap === null) {
         stopReason = 'missing-receiver-timing'
         break
       }
@@ -292,6 +302,8 @@ export async function verify(config, kind = 'atomic') {
     kind,
     rounds: auto ? 'auto' : limit,
     stopReason,
+    probeKind: config.probeKind ?? (kind !== 'custom' ? 'fixture' : config.probe ? 'http' : 'none'),
+    settleMs: kind === 'custom' ? config.settleMs ?? 30 : 0,
     roundsUsed: rows.map((r) => r.roundsUsed),
     requireReceiverTiming: !!config.requireReceiverTiming,
     targetCount: config.targets?.length ?? 1,

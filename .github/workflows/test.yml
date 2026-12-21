@@ -11,6 +11,11 @@ jobs:
         with:
           node-version: 24
       - run: npm test
+      - name: Install the packed CLI in an isolated prefix
+        run: |
+          package=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
+          npm install --offline --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/probe" "$RUNNER_TEMP/$package"
+          "$RUNNER_TEMP/probe/node_modules/.bin/latchrook" --help
       - run: npm run examples
       - run: npm run evidence
       - run: npm run gates
@@ -36,6 +41,13 @@ jobs:
               await new Promise(done=>setTimeout(done,500))
             }process.exit(1)})()"
       - run: mkdir -p site && cp Latchrook-Preview.html site/index.html
+      - name: Audit preview accessibility
+        run: |
+          python -m http.server 8912 --bind 127.0.0.1 --directory site &
+          pid=$!
+          trap 'kill "$pid"' EXIT
+          npx --yes lighthouse@12.8.2 http://127.0.0.1:8912/ --only-categories=accessibility --chrome-flags="--headless --no-sandbox" --output=json --output-path="$RUNNER_TEMP/audit.json" --quiet
+          node -e "const r=require(process.env.RUNNER_TEMP+'/audit.json');console.log('Accessibility score',r.categories.accessibility.score);for(const a of Object.values(r.audits))if(a.score===0)console.log(a.id,a.title)" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
