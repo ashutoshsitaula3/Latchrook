@@ -31,7 +31,7 @@ const help = {
   flaky: 'The shop returns HTTP 503 once, then recovers.',
   offline:
     'All deliveries return HTTP 503. After retries stop, choose Retry with shop online to restore service for one job.',
-  reject: 'The shop returns HTTP 422. Replay stops immediately because the request is invalid.',
+  reject: 'The shop returns HTTP 422. Latchrook stops immediately because the request is invalid.',
   custom:
     'Send the event to the local endpoint configured at startup. Use test data only. The built-in shop will not receive this order.',
 }
@@ -88,7 +88,7 @@ function navigate() {
   const [title, desc] = {
     deliveries: ['Deliveries', 'Inspect webhook attempts, replay events and trace failures.'],
     orders: ['Orders', 'One row per order saved by the built-in shop.'],
-    verify: ['Replay Verify', 'Test whether repeated deliveries create extra orders.'],
+    verify: ['Latchrook Verify', 'Test whether repeated deliveries create extra orders.'],
     guide: ['API guide', 'Send test orders from your terminal or another local application.'],
   }[tab]
   $('#heading').innerHTML =
@@ -110,7 +110,7 @@ function navigate() {
   if (state) render()
 }
 $('#guide').innerHTML = `<h2>Send a checkout event</h2>
-<p>Run this command while Replay is open. Sending it twice creates two distinct events with the same order ID. The shop keeps one order.</p>
+<p>Run this command while Latchrook is open. Sending it twice creates two distinct events with the same order ID. The shop keeps one order.</p>
 <pre>curl -X POST ${apiOrigin}/api/events -H 'Content-Type: application/json' -d '{"mode":"healthy","data":{"order_id":"ORD-42","item":"Notebook","quantity":2}}'</pre>
 <h3>Inspect and replay</h3>
 <p>Use the ID returned by the first command. Each manual replay starts a separate job and preserves the original event ID. A scheduled retry can still run.</p>
@@ -126,7 +126,7 @@ curl -X POST ${apiOrigin}/api/replay -H 'Content-Type: application/json' -d '{"i
 <h3>Failure scenarios</h3>${Object.keys(labels)
   .map((k) => '<p><code>' + k + '</code> · ' + help[k] + '</p>')
   .join('')}
-<h3>Use your own receiver</h3><p>Restart Replay with a local address and select Local endpoint when sending an event. Your server receives a JSON body with id, type and data, plus an Idempotency-Key header. Return a 2xx response to acknowledge delivery. Your receiver is responsible for deduplication.</p>
+<h3>Use your own receiver</h3><p>Restart Latchrook with a local address and select Local endpoint when sending an event. Your server receives a JSON body with id, type and data, plus an Idempotency-Key header. Return a 2xx response to acknowledge delivery. Your receiver is responsible for deduplication.</p>
 <pre>WEBHOOK_URL=http://127.0.0.1:4000/orders npm start</pre>
 <h3>Reading the dashboard</h3><p>Metrics count all jobs and duplicate receipts since setup. Active jobs take priority in each row. Once all jobs finish, the row shows the newest job’s outcome. Attempts count all jobs. The dashboard lists the latest 500 events and 500 orders. All times are local.</p>`
 function render() {
@@ -457,7 +457,7 @@ function drawRun() {
  <h2>${row.name}</h2>
  <div class="readout ${summary.verdict}"><b>${summary.label}</b>
  <div>${summary.failed} failed · ${summary.clear} no duplicate observed · ${summary.na ?? 0} not applicable · ${summary.unknown} inconclusive</div></div>
- ${summary.referenceUpper95 != null ? '<p class="timingNote">The percentage assumes a fixed number of independent trials with the same risk. Replay changes timing and selects qualifying rounds, so this is a reference only.</p>' : ''}
+ ${summary.referenceUpper95 != null ? '<p class="timingNote">The percentage assumes a fixed number of independent trials with the same risk. Latchrook changes timing and selects qualifying rounds, so this is a reference only.</p>' : ''}
  <div class="runCounts">${reports.map((r, i) => `<p>${reports.length === 2 ? (i ? 'B · ' : 'A · ') : ''}${names[r.kind]} · ${r.rows[chosen].failed}/${r.rounds} failed rounds</p>`).join('')}</div>
  <label>Inspect round<select id="trial">${summary.trials.map((t, i) => `<option value="${i}" ${i === round ? 'selected' : ''}>${i + 1} · ${t.attempts.length} requests${t.offset === null ? '' : ' · ' + t.offset + ' ms offset'} · ${t.count ?? '?'} effects</option>`).join('')}</select></label>
  <b>${row.count === null ? 'Count unavailable' : row.count + ' ' + (row.count === 1 ? 'order' : 'orders') + ' observed'}</b>
@@ -489,7 +489,7 @@ function drawRun() {
         { type: 'application/json' },
       ),
     )
-    a.download = 'replay-verify.json'
+    a.download = 'latchrook-verify.json'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }

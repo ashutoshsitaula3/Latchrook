@@ -18,7 +18,7 @@ test('default CLI stops before a fourth trial without timing and points to instr
       assert.deepEqual(report.roundsUsed, [1, 1, 1])
       assert.equal(report.minOverlapped, 3)
       assert.match(result.stderr, /Adding timing to a probe/)
-      assert.match(result.stderr, /::error title=Replay Concurrent/)
+      assert.match(result.stderr, /::error title=Latchrook Concurrent/)
       const opt = await run(process.execPath, [
         'cli.js',
         ...targets,
@@ -27,7 +27,7 @@ test('default CLI stops before a fourth trial without timing and points to instr
         '--annotations',
       ])
       assert.equal(JSON.parse(opt.stdout).exitCode, 0)
-      assert.match(opt.stderr, /::warning title=Replay Concurrent/)
+      assert.match(opt.stderr, /::warning title=Latchrook Concurrent/)
     },
     true,
   )

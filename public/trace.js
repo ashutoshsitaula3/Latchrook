@@ -35,7 +35,7 @@ export function summarize({ event, jobs, attempts, receipts, order }) {
       : jobs[0].state === 'delivered'
         ? 'Endpoint acknowledged'
         : 'Endpoint failed'
-    description = 'Check your local receiver for the order. Replay can verify its HTTP response only.'
+    description = 'Check your local receiver for the order. Latchrook can verify its HTTP response only.'
   } else if (burst) {
     title = pending.length
       ? 'Testing duplicate protection'

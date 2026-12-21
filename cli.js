@@ -42,7 +42,7 @@ function junit(report) {
         ? '<error message="' + r.label + '"/>'
         : ''
     return (
-      '<testcase classname="Replay.Verify" name="' +
+      '<testcase classname="Latchrook.Verify" name="' +
       r.name +
       '">' +
       child +
@@ -58,7 +58,7 @@ function junit(report) {
     )
   })
   return (
-    '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="Replay" tests="' +
+    '<?xml version="1.0" encoding="UTF-8"?>\n<testsuite name="Latchrook" tests="' +
     cases.length +
     '" failures="' +
     report.rows.filter((r) => r.failed).length +
@@ -169,7 +169,7 @@ async function main() {
     concurrency: integer('concurrency', 2, 20),
     offset: integer('offset', 0, 1000),
     preset: v.preset || file.preset,
-    signingKey: v.secret || process.env.REPLAY_SIGNING_SECRET || file.secret,
+    signingKey: v.secret || process.env.LATCHROOK_SIGNING_SECRET || process.env.REPLAY_SIGNING_SECRET || file.secret,
   }
   if (
     cfg.minOverlapped > cfg.rounds &&
@@ -195,18 +195,18 @@ async function main() {
   const relayOnly = (r) => r.receiverTimedRounds < r.roundsUsed && report.rows.indexOf(r) >= 2
   if (report.stopReason === 'missing-receiver-timing')
     console.error(
-      'Replay: receiver timing required. See README.md → Adding timing to a probe for the windows snippet. Stopped at the first race trial without usable timing.',
+      'Latchrook: receiver timing required. See README.md → Adding timing to a probe for the windows snippet. Stopped at the first race trial without usable timing.',
     )
   else if (report.rows.some(relayOnly))
     console.error(
-      'Replay: relay overlap only for some race attempts. Receiver concurrency is unverified. Use --require-receiver-timing for a strict gate.',
+      'Latchrook: relay overlap only for some race attempts. Receiver concurrency is unverified. Use --require-receiver-timing for a strict gate.',
     )
   if (v.annotations)
     for (const row of report.rows)
       console.error(
         '::' +
           (row.verdict === 'pass' ? (relayOnly(row) ? 'warning' : 'notice') : 'error') +
-          ' title=Replay ' +
+          ' title=Latchrook ' +
           row.name +
           '::' +
           row.label,

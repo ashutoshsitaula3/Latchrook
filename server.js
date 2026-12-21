@@ -333,5 +333,5 @@ start()
 start()
 server.listen(Number(process.env.PORT ?? 3000), '127.0.0.1', () => {
   origin = 'http://127.0.0.1:' + server.address().port
-  console.log('Replay listening on ' + origin)
+  console.log('Latchrook listening on ' + origin)
 })

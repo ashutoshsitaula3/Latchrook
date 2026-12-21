@@ -1,3 +1,7 @@
+# Latchrook v4.3.1
+
+Replay is now Latchrook. The dashboard, CLI, report downloads and offline preview use the new name. Existing database files, signing headers, environment variables and API routes remain compatible.
+
 # Replay v4.3.0
 
 Auto mode now requires receiver windows. A count-only probe returns exit 2 at the first race trial without timing unless an actual failure was observed. For a diagnostic run with the old behavior, use `--allow-relay-only`. Fixed rounds keep their previous evidence policy unless strict timing is requested.

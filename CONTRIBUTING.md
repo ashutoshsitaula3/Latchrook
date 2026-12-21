@@ -1,4 +1,4 @@
-# Contributing to Replay
+# Contributing to Latchrook
 
 ## Local setup
 

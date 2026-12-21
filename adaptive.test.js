@@ -35,13 +35,13 @@ test('relay fallback warns once and strict mode refuses uninstrumented rounds', 
       const args = [...targets, probe, '--rounds', '6', '--annotations']
       const a = await cli(...args)
       assert.equal(a.exit, 0)
-      assert.match(a.err, /::warning title=Replay Concurrent/)
+      assert.match(a.err, /::warning title=Latchrook Concurrent/)
       assert.equal(a.err.match(/Receiver concurrency is unverified/g).length, 1)
       const b = await cli(...args, '--require-receiver-timing')
       assert.equal(b.exit, 2)
       assert.equal(b.report.rows[2].unknown, 1)
       assert.equal(b.report.rows.length, 3)
-      assert.match(b.err, /::error title=Replay Concurrent/)
+      assert.match(b.err, /::error title=Latchrook Concurrent/)
     },
     true,
   )

@@ -11,7 +11,7 @@ with sync_playwright() as driver:
         page.set_default_timeout(5000)
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.on("request", lambda r: errors.append(r.url) if r.url.startswith("http") else None)
-        page.goto(Path("Replay-Preview.html").resolve().as_uri())
+        page.goto(Path("Latchrook-Preview.html").resolve().as_uri())
         page.get_by_text("Offline preview").wait_for()
         assert not page.locator("[data-action=new]").is_visible()
         for copies in (10, 25, 50, 100):

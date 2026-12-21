@@ -44,7 +44,7 @@ export async function trial(config, kind, index, n = 0) {
     : JSON.stringify({
         id,
         type: 'order.created',
-        data: { order_id: id, item: 'Replay test', quantity: 1 },
+        data: { order_id: id, item: 'Latchrook test', quantity: 1 },
       })
   if (config.template && !config.template.includes('{{event_id}}'))
     throw Error('Include {{event_id}} in the body template')
@@ -184,7 +184,7 @@ function sourceLabel(trials) {
     (trials.some((t) => t.windowStatus === 'invalid') ? ' · invalid windows ignored' : '')
   )
 }
-// Reference only. Replay changes the workload and selects overlapped trials.
+// Reference only. Latchrook changes the workload and selects overlapped trials.
 export function zeroEventReference(n) {
   if (!Number.isInteger(n) || n < 1) throw Error('Expected a positive trial count')
   return -Math.expm1(Math.log(0.05) / n)

@@ -62,7 +62,7 @@ try {
         js +
         '</script>',
     )
-  writeFileSync('Replay-Preview.html', html)
+  writeFileSync('Latchrook-Preview.html', html)
   console.log('Verified and saved four recorded runs.')
 } finally {
   if (server.kill()) await once(server, 'exit')

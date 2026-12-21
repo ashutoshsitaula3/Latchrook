@@ -1,6 +1,6 @@
 # Security and supported use
 
-Replay is intended for one trusted user on a development machine. The current 4.x line is the maintained release. The browser demo is a recorded, self-contained HTML file.
+Latchrook is intended for one trusted user on a development machine. The current 4.x line is the maintained release. The browser demo is a recorded, self-contained HTML file.
 
 ## Boundaries
 

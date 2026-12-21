@@ -9,7 +9,7 @@ What could go wrong, and what would a developer observe?
 
 ## Evidence
 
-How should Replay distinguish duplicate effects, lost work and insufficient evidence?
+How should Latchrook distinguish duplicate effects, lost work and insufficient evidence?
 
 ## Local reproduction
 

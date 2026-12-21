@@ -22,12 +22,12 @@ jobs:
       - run: python checks/browser.py
       - run: npm run capture
       - run: python checks/preview.py
-      - run: docker build -t replay:test .
+      - run: docker build -t latchrook:test .
       - name: Verify container answers on its internal loopback
         run: |
-          docker run --rm -d --name replay-smoke replay:test
-          trap 'docker stop replay-smoke' EXIT
-          docker exec replay-smoke node -e "
+          docker run --rm -d --name latchrook-smoke latchrook:test
+          trap 'docker stop latchrook-smoke' EXIT
+          docker exec latchrook-smoke node -e "
             (async()=>{for(let n=0;n<30;n++){
               try {
                 const r=await fetch('http://127.0.0.1:3000/api/overview')
@@ -35,7 +35,7 @@ jobs:
               }catch{}
               await new Promise(done=>setTimeout(done,500))
             }process.exit(1)})()"
-      - run: mkdir -p site && cp Replay-Preview.html site/index.html
+      - run: mkdir -p site && cp Latchrook-Preview.html site/index.html
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:

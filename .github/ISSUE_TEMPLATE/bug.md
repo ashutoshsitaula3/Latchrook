@@ -6,7 +6,7 @@ labels: bug
 ---
 ## Environment
 
-Node version, OS and Replay revision
+Node version, OS and Latchrook revision
 
 ## Reproduction
 

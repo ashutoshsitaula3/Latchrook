@@ -1,12 +1,14 @@
-# Replay 4.3 · Webhook failure lab
+# ![Rook](docs/rook.svg) Latchrook · Webhook race testing
 
-[![Integration tests](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml/badge.svg)](https://github.com/ashutoshsitaula3/Replay/actions/workflows/test.yml)
+[![Integration tests](https://github.com/ashutoshsitaula3/Latchrook/actions/workflows/test.yml/badge.svg)](https://github.com/ashutoshsitaula3/Latchrook/actions/workflows/test.yml)
 
-Replay tests whether a webhook receiver creates extra orders or loses work when deliveries repeat.
+Latchrook tests whether a webhook receiver creates extra orders or loses work when deliveries repeat.
 It records HTTP attempts, compares relay timing with receiver read-to-write intervals and checks committed effects through a count endpoint.
 Run it locally with Node.js 24 or explore the bundled offline demo. No runtime packages are required.
 
-[Recorded demo on GitHub Pages](https://ashutoshsitaula3.github.io/Replay/?v=4.3.0#verify) · [Local test output](docs/test-output.txt)
+[Recorded demo on GitHub Pages](https://ashutoshsitaula3.github.io/Latchrook/?v=4.3.1#verify) · [Local test output](docs/test-output.txt)
+
+Previously published as Replay. Existing integrations can keep using `/api/replay`, the `x-replay-*` signing headers and `REPLAY_SIGNING_SECRET`.
 
 ## Try the CI gate
 
@@ -47,7 +49,7 @@ node cli.js --target "$A/orders" --target "$B/orders" --probe "$A/count" \
   --rounds auto --require-receiver-timing --annotations
 ```
 
-Use a single probe that counts committed effects across **all** targets for the event. For multiple targets it must return a common clock declaration, for example `{"count":1,"clock":"epoch-ms","windows":[[1700000000000,1700000000001],[1700000000002,1700000000003]]}`. Use a shared epoch timebase such as `performance.timeOrigin + performance.now()` on one host. Raw `performance.now()` values from different processes are incomparable. Omit windows when clocks cannot be reconciled. The probe is responsible for combining compatible intervals. Replay rejects missing or inconsistent clock declarations on multi-target windows but cannot independently detect skew or dishonest data.
+Use a single probe that counts committed effects across **all** targets for the event. For multiple targets it must return a common clock declaration, for example `{"count":1,"clock":"epoch-ms","windows":[[1700000000000,1700000000001],[1700000000002,1700000000003]]}`. Use a shared epoch timebase such as `performance.timeOrigin + performance.now()` on one host. Raw `performance.now()` values from different processes are incomparable. Omit windows when clocks cannot be reconciled. The probe is responsible for combining compatible intervals. Latchrook rejects missing or inconsistent clock declarations on multi-target windows but cannot independently detect skew or dishonest data.
 
 Requests rotate through the targets within each trial, starting at the first. Attempt records use one-based instance numbers. Auto parallel batches default to one request per target for multiple targets. Single-target and fixed batches cycle through 6, 2 and 20. Auto retry offsets start at 25 ms as a spaced control, then use 0, 1, 2, 5 and 10 ms followed by zero-delay attempts. Explicit offset and concurrency overrides take precedence. Use fixed rounds without strict timing to run the full schedule. Strict mode stops on a confirmed failure or the first race trial missing timing, including when the budget is fixed. The dashboard continues to use fixed rounds.
 
@@ -78,11 +80,9 @@ claim-first | exit 1 | Lost work confirmed | No duplicate observed in 6 rounds |
 
 These are sample results. Timing and overlap counts vary by machine. The example runner checks expected failures and exits successfully when all three receivers behave as expected.
 
-![Replay Verify showing the sender, relay and receiver timings for a duplicate order](docs/verify.png)
-
 ## Start here
 
-Open **Replay-Preview.html** in your browser for a recorded session. It contains synthetic data and works offline. For new experiments, use Node.js 24 and run `npm start` in the extracted folder. Visit [127.0.0.1:3000](http://127.0.0.1:3000). Depending on your Node release, node:sqlite may print an experimental warning.
+Open **Latchrook-Preview.html** in your browser for a recorded session. It contains synthetic data and works offline. For new experiments, use Node.js 24 and run `npm start` in the extracted folder. Visit [127.0.0.1:3000](http://127.0.0.1:3000). Depending on your Node release, node:sqlite may print an experimental warning.
 
 1. Open **Verify**. In the live app choose six rounds with no delay and click **Compare receivers**. The offline recording opens the results directly.
 2. Select **Concurrent duplicates → Stale read**. Compare the six HTTP responses in round one with the number of recorded effects.
@@ -110,7 +110,7 @@ Six rounds send 92 synthetic POSTs per receiver. The overlapping retry is schedu
 
 ### How much can a clean run tell you?
 
-A clean run describes the events tested. Replay selects overlapping rounds and varies timing and concurrency. A small number of clean rounds cannot exclude a rare race.
+A clean run describes the events tested. Latchrook selects overlapping rounds and varies timing and concurrency. A small number of clean rounds cannot exclude a rare race.
 
 When all race trials have receiver timing and the scenario passes, the label gives a **hypothetical fixed-sample reference**. With zero events in N independent trials, each with the same failure probability, the exact one-sided 95% upper limit is `1 - 0.05 ** (1/N)`. The [rule of three](https://www.statslab.cam.ac.uk/Dept/People/djsteaching/S1B-15-all-lectures.pdf#page=212) approximates this as `3/N` for large N. At N = 3 the exact reference is 63.2%. This is neither a confidence guarantee for an adaptive run nor an estimate of production risk. Relay-only and mixed scenarios get no numeric reference.
 
@@ -136,7 +136,7 @@ function probe(id) {
 }
 ```
 
-A trial reports `relayOverlap`, `receiverOverlap` (true, false or null), `evidence` (receiver or relay), and `windowStatus`. Auto rejects missing, invalid or incompatible race windows. With the override, or with non-strict fixed rounds, Replay falls back to **relay overlap only**. Valid disjoint windows never qualify, even with the override. Malformed values are discarded and flagged. A summary with both sources is marked mixed. In the dashboard, open **Verify → Concurrent duplicates → Stale read → Read-to-write intervals**, then compare **Two processes**, which intentionally uses relay evidence alone.
+A trial reports `relayOverlap`, `receiverOverlap` (true, false or null), `evidence` (receiver or relay), and `windowStatus`. Auto rejects missing, invalid or incompatible race windows. With the override, or with non-strict fixed rounds, Latchrook falls back to **relay overlap only**. Valid disjoint windows never qualify, even with the override. Malformed values are discarded and flagged. A summary with both sources is marked mixed. In the dashboard, open **Verify → Concurrent duplicates → Stale read → Read-to-write intervals**, then compare **Two processes**, which intentionally uses relay evidence alone.
 
 A relay can see simultaneous requests while the receiver serializes them. Probe counts, intervals and loss confirmations are supplied by the receiver and depend on accurate instrumentation. Even intersecting windows do not prove both requests observed the same state. Missing counts and bad responses remain inconclusive unless a failure was directly reported. Old saved reports keep their original labels.
 
@@ -189,7 +189,7 @@ Adapt the query to count actual committed effects. Counting incoming attempts or
 | --header | Repeatable custom header, for example `--header 'X-Test: checkout'` |
 | --body-file | UTF-8 template containing `{{event_id}}`. The exact substituted text is signed. |
 | --preset | none, stripe or standard |
-| --secret | Disposable signing key. Prefer REPLAY_SIGNING_SECRET to keep it out of shell history. |
+| --secret | Disposable signing key. Prefer LATCHROOK_SIGNING_SECRET to keep it out of shell history. |
 | --config | JSON configuration file. CLI options take precedence. |
 
 Example configuration for a local test receiver:
@@ -290,4 +290,4 @@ For browser checks, install Python Playwright in a virtual environment with `pyt
 
 ## Threat model and limitations
 
-Use one trusted workstation with disposable test data. Replay binds to loopback, checks dashboard Host and browser Origin, restricts targets and probes to loopback HTTP, disables redirects and restricts override headers. Local processes can still invoke the API. A local receiver can perform real downstream actions, so never use production handlers, credentials or live payment data. Use separate disposable signing keys. Reports include test IDs, timestamps and observed counts. Inspect them before sharing. The public-facing artifact should contain only the generated offline preview. Keep the server private. It lacks user authentication, tenant isolation and public abuse controls. Do not commit database files or private configurations.
+Use one trusted workstation with disposable test data. Latchrook binds to loopback, checks dashboard Host and browser Origin, restricts targets and probes to loopback HTTP, disables redirects and restricts override headers. Local processes can still invoke the API. A local receiver can perform real downstream actions, so never use production handlers, credentials or live payment data. Use separate disposable signing keys. Reports include test IDs, timestamps and observed counts. Inspect them before sharing. The public-facing artifact should contain only the generated offline preview. Keep the server private. It lacks user authentication, tenant isolation and public abuse controls. Do not commit database files or private configurations.
