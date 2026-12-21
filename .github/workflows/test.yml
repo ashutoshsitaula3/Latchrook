@@ -16,6 +16,7 @@ jobs:
           package=$(npm pack --silent --pack-destination "$RUNNER_TEMP")
           npm install --offline --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/probe" "$RUNNER_TEMP/$package"
           "$RUNNER_TEMP/probe/node_modules/.bin/latchrook" --help
+          test -f "$RUNNER_TEMP/probe/node_modules/latchrook/checks/adaptive.js"
       - run: npm run examples
       - run: npm run evidence
       - run: npm run gates

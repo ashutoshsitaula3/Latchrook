@@ -154,7 +154,7 @@ Search sends extra requests to reduce failures. Use disposable local data.
     usage('requireReceiverTiming must be boolean.')
   if (v['allow-relay-only'] && (v['require-receiver-timing'] || file.requireReceiverTiming))
     usage('Cannot combine --allow-relay-only with required receiver timing.')
-  const requested = v.rounds ?? file.rounds ?? 'auto'
+  const requested = mode === 'verify' ? (v.rounds ?? file.rounds ?? 'auto') : 'auto'
   const headers = { ...file.headers }
   for (const pair of v.header || []) {
     const split = pair.indexOf(':')

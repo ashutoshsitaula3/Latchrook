@@ -25,10 +25,13 @@
   },
   "files": [
     "*.js",
-    "!*.test.js",
-    "public",
+    "checks/*.js",
     "examples",
-    "docs/rook.svg",
-    "CHANGELOG.md"
+    "public",
+    "docs",
+    "RELEASE.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "Dockerfile"
   ]
 }

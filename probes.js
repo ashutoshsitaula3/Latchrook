@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { setTimeout as wait } from 'node:timers/promises'
-import { realpathSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
 
 const exec = promisify(execFile)
 
@@ -27,7 +27,7 @@ export function sqliteCounter(file, table = 'orders', column = 'event') {
 export function commandCounter(file, timeout = 1500, input) {
   const script = realpathSync(file)
   const data = input ? realpathSync(input) : null
-  if (data?.includes('*')) throw Error('Use a literal input path')
+  if (!statSync(script).isFile() || (data && (!statSync(data).isFile() || data.includes('*')))) throw Error('Use a literal input path')
   const args = data ? ['--permission', '--allow-fs-read=' + data, script] : ['--permission', script]
   return async id => {
     const { stdout } = await exec(process.execPath, [...args, id, ...(data ? [data] : [])], {
