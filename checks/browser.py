@@ -69,6 +69,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as driver:
             page.click("#compare")
             page.get_by_text("6 orders observed").wait_for()
             assert page.locator(".outcome").count() == 2
+            assert "empty result" in page.locator(".diagnosis").inner_text()
             page.locator('[data-open="0"]').focus()
             page.keyboard.press("Enter")
             page.get_by_text("1 order observed", exact=True).wait_for()

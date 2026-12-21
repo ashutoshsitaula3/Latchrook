@@ -472,6 +472,42 @@ function raceSummary() {
     $('.runCard').scrollIntoView({ block:'start' })
   }
 }
+// Keep the selected round separate from the overall scenario verdict.
+function explanation(row, kind) {
+  if (row.confirmedLost) return 'The receiver confirmed lost work. Check whether it claimed the event before committing the order.'
+  if (row.count > 1) return kind === 'racy'
+    ? 'Several requests saw an empty result before inserting. Compare the atomic insert for the same round.'
+    : 'One event produced multiple effects. Check the unique key and the transaction that writes the order.'
+  if (row.probeError) {
+    const advice = {
+      timeout: 'Check probe latency and database locks.',
+      database: 'Check database access and the configured table and column.',
+      malformed: 'Return a nonnegative integer count in the expected format.',
+      connection: 'Check that the local count endpoint is running.',
+      helper: 'Run the local count helper directly with a test event ID.',
+      empty: 'Check that the probe returns an observation.',
+    }
+    return 'Probe failed (' + row.probeError + '). ' + (advice[row.probeError] || 'Inspect the count endpoint response.')
+  }
+  if (row.sampleStatus === 'unstable') return 'The samples kept changing. Check for background writes before increasing the observation window.'
+  if (row.count == null) return 'Connect a count probe. A successful HTTP response alone cannot confirm an order.'
+  if (row.count === 0) return 'No order was visible yet. Check for delayed writes before treating this as lost work.'
+  if (row.reason === 'Missing or unsuccessful response.') return 'Inspect the response codes below. A write can succeed even when its acknowledgement fails.'
+  if (row.windowStatus === 'incompatible-clock') return 'Use a common epoch clock on all receiver instances before comparing intervals.'
+  if (row.reason === 'Receiver timing required.') return 'The count alone cannot show overlap. Record each read and write decision on the receiver.'
+  if (row.reason === 'Required overlap not measured.') return 'The requests did not demonstrate the required overlap. Inspect the intervals or try more rounds.'
+  if (kind === 'atomic') return 'The shop checked and inserted in one database statement. Only one request created an order in this round.'
+  return 'The probe found one effect during this observation window. Later writes may still change the count.'
+}
+
+function roundStrip(summary) {
+  const labels = { fail: 'Failed', pass: '1 effect', na: 'N/A', inconclusive: 'Unknown' }
+  return '<div class="roundStrip" role="group" aria-label="Inspect individual rounds">' +
+    summary.trials.map((trial, i) => `<button type="button" data-round="${i}" aria-pressed="${i === round}"
+      class="${trial.verdict}" aria-label="Round ${i+1} · ${labels[trial.verdict]}">
+      <strong>${i+1}</strong>${labels[trial.verdict]}</button>`).join('') + '</div>'
+}
+
 function drawRun() {
   raceSummary()
   const report = reports[receiverIndex],
@@ -504,10 +540,15 @@ function drawRun() {
  <div class="readout ${summary.verdict}"><b>${summary.label}</b>
  <div>${summary.failed} failed · ${summary.clear} no duplicate observed · ${summary.na ?? 0} not applicable · ${summary.unknown} inconclusive</div></div>
  ${summary.referenceUpper95 != null ? '<p class="timingNote">The percentage assumes a fixed number of independent trials with the same risk. Latchrook changes timing and selects qualifying rounds, so this is a reference only.</p>' : ''}
- <div class="runCounts">${reports.map((r, i) => `<p>${reports.length === 2 ? (i ? 'B · ' : 'A · ') : ''}${names[r.kind]} · ${r.rows[chosen].failed}/${r.rounds} failed rounds</p>`).join('')}</div>
+ <h3>Round history</h3>
+ <div class="runCounts">${reports.map(r => names[r.kind] + ' · ' + r.rows[chosen].failed + '/' + r.rows[chosen].trials.length + ' failed').join(' &nbsp; / &nbsp; ')}</div>
+ ${roundStrip(summary)}
  <label>Inspect round<select id="trial">${summary.trials.map((t, i) => `<option value="${i}" ${i === round ? 'selected' : ''}>${i + 1} · ${t.attempts.length} requests${t.offset === null ? '' : ' · ' + t.offset + ' ms offset'} · ${t.count ?? '?'} effects</option>`).join('')}</select></label>
+ <section class="diagnosis" aria-live="polite">
+ <span class="eyebrow">Round ${round + 1} · ${row.attempts.length} requests</span>
  <b>${row.count === null ? 'Count unavailable' : row.count + ' ' + (row.count === 1 ? 'order' : 'orders') + ' observed'}</b>
- <p>${row.label ?? ''} · ${row.reason} ${row.signal} (weak signal only).</p>
+ <p>${esc(explanation(row, report.kind))}</p>
+ <small>${esc(row.reason)} ${esc(row.signal)} (weak signal only).</small></section>
  ${row.samples?.length && report.kind === 'custom' ? '<p>Count samples · ' + row.samples.join(' → ') + ' · ' + esc(row.sampleStatus) + '</p>' : ''}
  ${receiverChart(row, summary)}
  <h3>Relay overlap · ${row.overlapMs} ms</h3>
@@ -517,6 +558,11 @@ function drawRun() {
  ${row.attempts.map((a) => `<div class="hop"><b>${a.sender ? 'HTTP ' + a.sender : 'No reply'}</b><span>${{ drop: 'Drop reply', parallel: 'Parallel', send: 'Forward', retry: 'Retry' }[a.step]}</span><b>${a.receiver ? 'HTTP ' + a.receiver : 'Unknown'}</b></div>`).join('')}
  <details><summary>Event ID & timings</summary><pre>${esc(JSON.stringify(row, (key, v) => (key === 'verdict' && v === 'pass' ? 'no duplicate observed' : v), 2))}</pre></details>
  </article></div>`
+  for (const button of document.querySelectorAll('[data-round]')) button.onclick = () => {
+    round = Number(button.dataset.round)
+    drawRun()
+    $('.roundStrip [aria-pressed=true]').focus({ preventScroll: true })
+  }
   $('#trial').onchange = (e) => {
     round = Number(e.target.value)
     drawRun()

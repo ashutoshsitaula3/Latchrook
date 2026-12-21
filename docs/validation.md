@@ -1,5 +1,21 @@
 # Validation
 
+## Check recovery and diagnostics in 5.2
+
+Run these commands in a disposable checkout with Node 24.
+
+```sh
+npm test
+node --test test/recovery.test.js
+python3 examples/python_shop.py
+```
+
+The recovery test starts an actual queue worker and an HTTP receiver backed by SQLite. It sends SIGKILL to that worker during the first request, launches a replacement directly and waits for real lease expiry. The test verifies the event ID stayed constant, the attempt token changed, the old attempt was marked interrupted and one order remained. It uses a one-second test lease. It does not simulate a host power failure, verify supervisor restart backoff or establish exactly-once delivery.
+
+The verification regression sends 12 simultaneous requests sharing one key. Busy callers may receive HTTP 409. Successful retries must return the original report. Reusing the key with changed input must return 409. The test checks that the run list grows by one. The transaction covers the report and key, not external effects during the experiment.
+
+The Python check uses separate temporary databases, one with a unique index. Both receive synthetic events. A clean count with no timestamps still returns exit 2. This exercise requires Python 3.10+ with sqlite3. Browser checks additionally use Playwright and Chromium, as configured in CI.
+
 ## Reproduce the 5.0 experiments
 
 Use Node 24 with a disposable workspace. Run from the repository root.

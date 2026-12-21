@@ -1065,3 +1065,35 @@ summary {
   .raceMeta { gap:4px; font-size:12px }
   .raceMeta b { width:100% }
 }
+
+/* The active round uses an outline so the verdict can keep its own color. */
+.roundStrip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(76px, 1fr));
+  gap: 9px;
+  margin: 12px 3px 18px;
+}
+.roundStrip button {
+  display: grid;
+  gap: 2px;
+  border: 1px solid transparent;
+  font-size: 12px;
+  line-height: 1.4;
+  padding: 9px 2px;
+  justify-items: center;
+}
+.roundStrip strong { font-size: 16px; font-variant-numeric: tabular-nums }
+.roundStrip button[aria-pressed=true] { outline: 2px solid var(--purple); outline-offset: 2px }
+.roundStrip button:focus-visible { box-shadow: inset 0 0 0 2px currentColor }
+.diagnosis {
+  display: grid;
+  gap: 6px;
+  padding: 16px 18px;
+  margin: 16px 0;
+  background: color-mix(in srgb, var(--purple) 6%, transparent);
+  border-inline-start: 3px solid var(--purple);
+  border-radius: 0 10px 10px 0;
+}
+.diagnosis b { font-size: 22px; letter-spacing: -.03em }
+.diagnosis small { color: var(--muted); font-size: 13px }
+.runCounts { color: var(--muted); font-size: 13px; margin-top: 4px }

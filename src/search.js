@@ -33,15 +33,20 @@ function validate(s, targets) {
 
 // Keep a reduction only after two fresh events reproduce the same failure.
 // Minimize the number of sends first, then try eliminating all delays.
-export async function reduceFailure(original, reproduces) {
+export async function reduceFailure(original, reproduces, decisions = []) {
   let best = original, attempts = 0
   async function accept(candidate) {
     if (++attempts > 64) return false
-    if (await reproduces(candidate) && await reproduces(candidate)) {
-      best = candidate
-      return true
+    for (let trial = 1; trial <= 2; trial++) {
+      const result = await reproduces(candidate)
+      if (result !== true) {
+        decisions.push({ candidate, accepted: false, trials: trial, reason: result || 'not-reproduced' })
+        return false
+      }
     }
-    return false
+    decisions.push({ candidate, accepted: true, trials: 2, reason: 'confirmed-twice' })
+    best = candidate
+    return true
   }
   // Try the smallest possible batch before spending a trial on every deletion.
   if (best.order.length > 3)
@@ -53,6 +58,18 @@ export async function reduceFailure(original, reproduces) {
   if (best.offset || best.delays.some(Boolean))
     await accept({ ...best, offset: 0, delays: best.delays.map(() => 0) })
   return best
+}
+
+// Preserve the observed response set and any positive receiver-overlap evidence.
+// A smaller example still cannot establish that the underlying cause is identical.
+export function matchesFailure(original, next) {
+  if (next.probeError) return 'probe-' + next.probeError
+  if (next.verdict !== 'fail') return next.verdict === 'pass' ? 'not-reproduced' : 'inconclusive'
+  if (next.confirmedLost !== original.confirmedLost) return 'failure-changed'
+  if (original.receiverOverlap === true && next.receiverOverlap !== true) return 'overlap-lost'
+  const responses = t => [...new Set(t.attempts.map(a => a.receiver + '/' + a.sender))].sort().join(',')
+  if (responses(original) !== responses(next)) return 'responses-changed'
+  return true
 }
 
 export async function search(cfg, size, replayId, directory = '.latchrook') {
@@ -77,6 +94,7 @@ export async function search(cfg, size, replayId, directory = '.latchrook') {
     ...cfg, schedule, concurrency: schedule.order.length,
     requireReceiverTiming: !cfg.allowRelayOnly,
   }, 'custom', 2)
+  const reductions = []
   let reduced, original, trialRequests = 0, reductionRequests = 0, reductionTrials = 0
   for (const schedule of plans) {
     const t = await execute(schedule)
@@ -88,13 +106,14 @@ export async function search(cfg, size, replayId, directory = '.latchrook') {
       const check = await execute(next)
       reductionTrials++
       reductionRequests += check.attempts.length
-      return check.verdict === 'fail' && check.confirmedLost === t.confirmedLost
-    })
+      return matchesFailure(t, check)
+    }, reductions)
     break
   }
   const row = summarizeTrials(trials, true, cfg.minOverlapped)
   const exitCode = resultCode([row])
   const record = { run, seed, targetCount, original, reduced, probeKind: cfg.probeKind,
+    reductions, rejectedCandidates: reductions.filter(d => !d.accepted).length,
     trialRequests, reductionRequests, reductionTrials, deliveryAttempts: trialRequests + reductionRequests,
     evidence: row.evidence, exitCode, schedules: trials.map(t => t.schedule) }
   mkdirSync(directory, { recursive: true, mode: 0o700 })

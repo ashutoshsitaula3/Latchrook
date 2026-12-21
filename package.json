@@ -18,7 +18,7 @@
     "demo": "node examples/demo.js",
     "benchmark": "node scripts/overview-bench.js"
   },
-  "version": "5.1.0",
+  "version": "5.2.0",
   "license": "MIT",
   "description": "Webhook race testing with local count probes and reproducible delivery schedules",
   "repository": "github:ashutoshsitaula3/Latchrook",

@@ -66,8 +66,12 @@ process.once('message', ({ dir, secret }) => {
         { Created: 201, Unavailable: 503, Rejected: 422, 'Conflicting order': 409 }[receipt.outcome] || 200,
         receipt,
       )
-    } catch {
-      res.writeHead(500).end()
+    } catch (error) {
+      const reason = error.code?.startsWith?.('ERR_SQLITE') ? 'database'
+        : error instanceof SyntaxError ? 'malformed' : 'internal'
+      console.error(JSON.stringify({ component: 'shop', reason }))
+      if (!res.headersSent) res.writeHead(reason === 'malformed' ? 400 : 500)
+      res.end()
     }
   })
   server.listen(0, '127.0.0.1', () => process.send('http://127.0.0.1:' + server.address().port))

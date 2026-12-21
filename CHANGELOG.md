@@ -1,5 +1,13 @@
 # Changelog
 
+## 5.2.0
+
+- Select individual rounds in the workbench and read a diagnosis alongside each count.
+- Distinguish HTTP failures, timeouts, malformed samples, SQLite errors and helper failures.
+- Inspect the reason each smaller schedule was accepted or rejected in JSON and terminal summaries.
+- Run an independent Python receiver against the CLI using only standard libraries.
+- Exercise worker termination before and after commit, retry policy validation and simultaneous verification requests.
+
 ## 5.1.0
 
 - Run `npm run demo` to reproduce and reduce an actual SQLite duplicate in a temporary directory.

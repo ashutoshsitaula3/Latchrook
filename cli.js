@@ -264,6 +264,12 @@ Search sends extra requests to reduce failures. Use disposable local data.
   if (v.summary) {
     console.log('Latchrook · exit ' + report.exitCode + ' · run ' + report.run)
     for (const row of report.rows) console.log(row.name + ' · ' + row.label + ' · rounds ' + row.roundsUsed)
+    for (const row of report.rows) {
+      const issues = new Set(row.trials.map(t => t.probeError).filter(Boolean))
+      for (const issue of issues) console.log(row.name + ' · probe ' + issue)
+    }
+    for (const d of report.reductions ?? [])
+      console.log((d.accepted ? 'Kept ' : 'Rejected ') + d.candidate.order.length + ' requests · ' + d.reason)
     if (report.reduced) console.log('Batch size ' + report.original.order.length + ' → ' + report.reduced.order.length)
     if (mode !== 'verify') console.log('Delivery attempts ' + report.deliveryAttempts +
       ' · search or replay ' + report.trialRequests + ' · reduction ' + report.reductionRequests +

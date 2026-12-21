@@ -20,7 +20,7 @@ Each attempt at reproducing the failure uses a fresh synthetic event ID. Stop th
 
 ## Install from source
 
-Run `npm pack`, then `npm install -g ./latchrook-5.1.0.tgz` and `latchrook --help`. Alternatively use `npm exec --package=./latchrook-5.1.0.tgz -- latchrook --help`. These commands use the local package. No public npm registration is required.
+Run `npm pack`, then `npm install -g ./latchrook-5.2.0.tgz` and `latchrook --help`. Alternatively use `npm exec --package=./latchrook-5.2.0.tgz -- latchrook --help`. These commands use the local package. No public npm registration is required.
 
 ## Choose an observation
 
@@ -67,3 +67,23 @@ Default stdout is JSON. Diagnostics go to stderr. Add `--summary` for a readable
 Search and replay report `deliveryAttempts`, the sum of `trialRequests` and `reductionRequests`. The latter includes rejected candidates. `reductionTrials` counts additional batches. These figures count attempted webhook deliveries, excluding probe reads. A timeout may leave the actual number of received requests unknown.
 
 Saved plans contain schedules and aggregate counts. To preserve the full observations, redirect stdout to a private file. Treat reports as local test data.
+
+### Diagnose a missing count
+
+A failed read retains `sampleStatus: "unavailable"` and adds `probeError` to the trial. In summary mode the CLI lists each distinct issue per scenario. A missing probe has status `absent`. A changing count may instead produce `unstable`.
+
+| Code | What to check |
+| --- | --- |
+| `http-503` (or other HTTP status) | Response from the count endpoint |
+| `connection` or `timeout` | Local server availability, latency and locks |
+| `malformed` or `empty` | JSON shape, count type and helper output |
+| `database` | SQLite query access during sampling |
+| `helper` | Local helper exit and permissions |
+
+The report excludes raw exception messages. Configuration failures such as a missing SQLite file still stop before delivery.
+
+### Inspect reductions
+
+The JSON `reductions` list records each candidate schedule, number of trials, decision and reason. `rejectedCandidates` counts discarded schedules. A candidate must reproduce the failure twice with fresh event IDs. Each confirmation must preserve the original failure type, the set of receiver/sender status pairs and any positive receiver overlap. Status multiplicities can change as the batch shrinks.
+
+For example, `overlap-lost` means a duplicate still occurred but the smaller run lost the original timing evidence. A `probe-*` reason means the observation failed. A rejected candidate never replaces the last accepted plan. The checks cannot prove two failures have the same underlying cause.

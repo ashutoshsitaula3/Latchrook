@@ -385,3 +385,25 @@ test('signed requests accept either complete header pair and reject mixed pairs'
   assert.equal(authentic('test', 'sample', { ...legacy, 'x-latchrook-time': time }, now), false)
   assert.equal(authentic('test', 'sample', { ...rest, 'x-latchrook-time': time, 'x-replay-signature': sig }, now), false)
 })
+
+test('concurrent verification requests persist one run and bind its input', async () => {
+  const request = async (seed = 7) => {
+    const res = await fetch(origin + '/api/verify', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'idempotency-key': 'parallel-verification' },
+      body: JSON.stringify({ kind: 'atomic', rounds: 1, seed }),
+    })
+    return { status: res.status, body: await res.json() }
+  }
+  const prior = await api('runs')
+  const results = await Promise.all(Array.from({ length: 12 }, () => request()))
+  const first = results.find(r => r.status === 200)
+  assert.ok(first)
+  for (const r of results) {
+    if (r.status === 409) assert.equal(r.body.error, 'A run is in progress')
+    else assert.deepEqual(r, first)
+  }
+  assert.deepEqual(await request(), first)
+  assert.equal((await request(8)).status, 409)
+  assert.equal((await api('runs')).length, prior.length + 1)
+})

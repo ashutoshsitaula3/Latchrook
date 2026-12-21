@@ -1,3 +1,4 @@
+import { createServer } from 'node:http'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, execFile } from 'node:child_process'
@@ -8,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { settle, commandCounter, sqliteCounter } from '../src/probes.js'
-import { schedules, search, reduceFailure } from '../src/search.js'
+import { schedules, search, reduceFailure, matchesFailure } from '../src/search.js'
 import { interval } from '../checks/corpus.js'
 import { openQueue } from '../src/storage.js'
 import { fixture } from '../checks/adaptive.js'
@@ -138,4 +139,60 @@ test('reduction falls back when the first pair fails its second confirmation', a
     ++calls === 1 || p.order.includes(3))
   assert.ok(best.order.includes(3))
   assert.equal(best.order.length,2)
+})
+
+test('probe failures keep distinct safe codes without retaining exception messages', async () => {
+  for (const [error, kind, code] of [
+    [new DOMException('private', 'TimeoutError'), 'http', 'timeout'],
+    [new SyntaxError('private'), 'http', 'malformed'],
+    [new Error('private'), 'sqlite', 'database'],
+    [new Error('private'), 'command', 'helper'],
+    [new Error('private'), 'http', 'connection'],
+  ]) {
+    const result = await settle(() => { throw error }, 1, kind)
+    assert.deepEqual(result, { counts: [], status: 'unavailable', probeError: code })
+  }
+  assert.equal((await settle(() => undefined)).probeError, 'empty')
+  assert.equal((await settle(() => ({count:'1'}))).probeError, 'malformed')
+})
+
+test('HTTP errors yield an inconclusive report with status and no response body', async t => {
+  const server = createServer((req, res) => {
+    req.resume()
+    if (req.method === 'POST') res.writeHead(204).end()
+    else res.writeHead(503).end('private diagnostic')
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server,'listening')
+  t.after(() => server.close())
+  const target = 'http://127.0.0.1:' + server.address().port
+  const report = await search({targets:[target], probe:target, concurrency:2, minOverlapped:3},1,null,temp(t))
+  assert.equal(report.exitCode,2)
+  assert.equal(report.rows[0].probeError,'http-503')
+  assert.ok(!JSON.stringify(report).includes('private diagnostic'))
+})
+
+test('smaller batches preserve failure class, receiver overlap and response pairs', () => {
+  const t = { verdict:'fail', confirmedLost:false, receiverOverlap:true, attempts:[{sender:204,receiver:204}] }
+  assert.equal(matchesFailure(t,t),true)
+  assert.equal(matchesFailure(t,{...t,confirmedLost:true}),'failure-changed')
+  assert.equal(matchesFailure(t,{...t,receiverOverlap:null}),'overlap-lost')
+  assert.equal(matchesFailure(t,{...t,attempts:[{sender:0,receiver:204}]}),'responses-changed')
+})
+
+test('rejected second confirmation is recorded and every attempt is counted', async t => {
+  let calls = 0
+  const server = createServer((req,res) => { req.resume(); res.writeHead(204).end() })
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  t.after(() => server.close())
+  const dir = temp(t)
+  const result = await search({ targets:['http://127.0.0.1:'+server.address().port],
+    concurrency:3, minOverlapped:3, counter:() => ({ count: ++calls === 3 ? -1 : 2 }) },1,null,dir)
+  assert.equal(result.rejectedCandidates,1)
+  assert.equal(result.reductions[0].reason,'probe-malformed')
+  assert.equal(result.reductions[0].trials,2)
+  assert.equal(result.reductions[1].reason,'confirmed-twice')
+  assert.equal(result.deliveryAttempts,11)
+  assert.deepEqual(JSON.parse(readFileSync(dir+'/'+result.run+'.json')).reductions,result.reductions)
 })

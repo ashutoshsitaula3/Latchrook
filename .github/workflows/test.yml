@@ -24,6 +24,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - run: python examples/python_shop.py
       - run: python -m pip install playwright==1.52.0
       - run: echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV" && google-chrome --version
       - run: python checks/browser.py

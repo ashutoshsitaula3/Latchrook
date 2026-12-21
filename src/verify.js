@@ -1,4 +1,4 @@
-import { settle } from './probes.js'
+import { settle, observe } from './probes.js'
 import { randomUUID } from 'node:crypto'
 import { signed, localUrl, outgoing } from './wire.js'
 import { exchange } from './relay.js'
@@ -97,16 +97,15 @@ export async function trial(config, kind, index, n = 0) {
     const res = await fetch(endpoint, opts)
     if (res.ok) return res.json()
     await res.body?.cancel()
+    throw Object.assign(Error('Probe HTTP failure'), { httpStatus: res.status })
   }
   let sampling = { status: 'absent', counts: [] }
-  if (external && (config.probe || config.counter)) sampling = await settle(read, config.settleMs)
+  if (external && (config.probe || config.counter)) sampling = await settle(read, config.settleMs, config.probeKind)
   if (!external) {
     // Built-in probes read synchronous, committed fixtures.
-    try {
-      const sample = await read()
-      if (Number.isSafeInteger(sample?.count) && sample.count >= 0)
-        sampling = { sample, status: 'fixture', counts: [sample.count] }
-    } catch {}
+    const { sample, probeError } = await observe(read, 'http')
+    sampling = sample ? { sample, status: 'fixture', counts: [sample.count] }
+      : { counts: [], status: 'unavailable', probeError }
   }
   if (sampling.sample) {
     observed = probeTiming(sampling.sample, targets.length > 1)
@@ -161,6 +160,7 @@ export async function trial(config, kind, index, n = 0) {
     signal,
     samples: sampling.counts,
     sampleStatus: sampling.status,
+    ...(sampling.probeError ? { probeError: sampling.probeError } : {}),
     reason: missingTiming && complete && count === 1 ? 'Receiver timing required.' : reason,
     confirmedLost,
     label:
