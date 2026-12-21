@@ -6,7 +6,7 @@ A clean run describes the events tested. Latchrook selects overlapping rounds an
 
 When all race trials have receiver timing and the scenario passes, the label gives a **hypothetical fixed-sample reference**. With zero events in N independent trials, each with the same failure probability, the exact one-sided 95% upper limit is `1 - 0.05 ** (1/N)`. The [rule of three](https://www.statslab.cam.ac.uk/Dept/People/djsteaching/S1B-15-all-lectures.pdf#page=212) approximates this as `3/N` for large N. At N = 3 the exact reference is 63.2%. This is neither a confidence guarantee for an adaptive run nor an estimate of production risk. Relay-only and mixed scenarios get no numeric reference.
 
-Reproduce the reference values using `node --input-type=module -e "import {zeroEventReference as upper} from './verify.js'; for (const n of [3,30,60]) console.log(n,(100*upper(n)).toFixed(1))"`.
+Reproduce the reference values using `node --input-type=module -e "import {zeroEventReference as upper} from './src/verify.js'; for (const n of [3,30,60]) console.log(n,(100*upper(n)).toFixed(1))"`.
 
 ### Adding timing to a probe
 

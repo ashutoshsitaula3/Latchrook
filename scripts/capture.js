@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { setTimeout as wait } from 'node:timers/promises'
-import { summarize } from './public/trace.js'
+import { summarize } from '../public/trace.js'
 
 const gates = JSON.parse(
   execFileSync(process.execPath, ['examples/gates.js', '--json'], { encoding: 'utf8' }),
@@ -12,7 +12,7 @@ const gates = JSON.parse(
 const temp = mkdtempSync(tmpdir() + '/capture-')
 const server = spawn(process.execPath, ['server.js'], {
   stdio: ['ignore', 'pipe', 'inherit'],
-  env: { ...process.env, PORT: '0', DATA_DIR: temp, WEBHOOK_URL: '', RETRY_MS: '3000' },
+  env: { ...process.env, PORT: '0', DATA_DIR: temp, WEBHOOK_URL: '', PROBE_URL: '', RETRY_MS: '3000' },
 })
 try {
   const origin = String((await once(server.stdout, 'data'))[0])

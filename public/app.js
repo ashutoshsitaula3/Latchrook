@@ -114,7 +114,10 @@ function navigate() {
   $('#search').value = $('#filter').value = ''
   if (state) render()
 }
-$('#guide').innerHTML = `<h2>Send a checkout event</h2>
+$('#guide').innerHTML = `<h2>Reproduce a duplicate order</h2>
+<p>From the source directory with Node.js 24, run the experiment below. It starts two temporary shops, compares their saved orders and removes the demo databases when finished.</p>
+<pre>npm run demo</pre>
+<h3>Send a checkout event</h3>
 <p>Run this command while Latchrook is open. Sending it twice creates two distinct events with the same order ID. The shop keeps one order.</p>
 <pre>curl -X POST ${apiOrigin}/api/events -H 'Content-Type: application/json' -d '{"mode":"healthy","data":{"order_id":"ORD-42","item":"Notebook","quantity":2}}'</pre>
 <h3>Inspect and resend</h3>
@@ -127,8 +130,8 @@ curl -X POST ${apiOrigin}/api/resend -H 'Content-Type: application/json' -d '{"i
 <h3>Verify a local receiver</h3>
 <p>From the project directory use two loopback endpoints you control. This sends synthetic test orders. The optional count probe gets an event_id query parameter and returns a JSON count. Matching HTTP statuses alone cannot establish that the receiver wrote one order.</p>
 <pre>npm run verify -- http://127.0.0.1:4000/orders http://127.0.0.1:4000/count --rounds auto</pre>
-<h3>Find duplicates without a count endpoint</h3><p>Start the disposable example with <code>node examples/shop.js</code>. In a second terminal, run this command from the same folder. It sends real test events and opens the database read-only.</p><pre>node cli.js search http://127.0.0.1:4000/orders --sqlite demo.sqlite</pre><p>A duplicate returns exit 1. An uninstrumented receiver without a duplicate returns exit 2. Saved plans omit credentials and endpoint URLs.</p>
-<p>For signing presets, payload templates and exact CLI options, see README.md. The live app stores reports locally. Use Verify to compare saved runs.</p>
+<h3>Find duplicates without a count endpoint</h3><p>Start the disposable example with <code>node examples/shop.js</code>. In a second terminal, run this command from the same folder. It sends real test events and opens the database read-only.</p><pre>node cli.js search http://127.0.0.1:4000/orders --sqlite demo.sqlite --summary</pre><p>A duplicate returns exit 1. An uninstrumented receiver without a duplicate returns exit 2. Saved plans omit credentials and endpoint URLs.</p>
+<p>For signing presets, payload templates and exact CLI options, see docs/cli.md. The live app stores reports locally. Use Verify to compare saved runs.</p>
 <h3>Failure scenarios</h3>${Object.keys(labels)
   .map((k) => '<p><code>' + k + '</code> · ' + help[k] + '</p>')
   .join('')}

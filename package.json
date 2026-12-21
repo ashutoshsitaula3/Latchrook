@@ -7,16 +7,18 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test --test-concurrency=1",
-    "capture": "node capture.js",
+    "capture": "node scripts/capture.js",
     "verify": "node cli.js",
-    "calibrate": "node calibrate.js",
+    "calibrate": "node scripts/calibrate.js",
     "prune": "node prune.js",
     "gates": "node examples/gates.js",
     "evidence": "node examples/evidence.js",
     "examples": "node examples/check.js",
-    "corpus": "node checks/corpus.js"
+    "corpus": "node checks/corpus.js",
+    "demo": "node examples/demo.js",
+    "benchmark": "node scripts/overview-bench.js"
   },
-  "version": "5.0.0",
+  "version": "5.1.0",
   "license": "MIT",
   "description": "Webhook race testing with local count probes and reproducible delivery schedules",
   "repository": "github:ashutoshsitaula3/Latchrook",
@@ -24,14 +26,26 @@
     "latchrook": "cli.js"
   },
   "files": [
-    "*.js",
+    "cli.js",
+    "src",
+    "server.js",
+    "prune.js",
     "checks/*.js",
     "examples",
+    "scripts",
     "public",
+    "test",
     "docs",
-    "RELEASE.md",
-    "CHANGELOG.md",
     "SECURITY.md",
+    "CHANGELOG.md",
     "Dockerfile"
+  ],
+  "homepage": "https://ashutoshsitaula3.github.io/Latchrook/",
+  "keywords": [
+    "webhooks",
+    "idempotency",
+    "sqlite",
+    "race-conditions",
+    "testing"
   ]
 }

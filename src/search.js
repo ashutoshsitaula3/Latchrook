@@ -43,6 +43,9 @@ export async function reduceFailure(original, reproduces) {
     }
     return false
   }
+  // Try the smallest possible batch before spending a trial on every deletion.
+  if (best.order.length > 3)
+    await accept({ ...best, order: best.order.slice(0, 2), delays: best.delays.slice(0, 2) })
   for (let i = best.order.length - 1; i >= 0 && best.order.length > 2; i--) {
     const remove = a => a.filter((_, j) => j !== i)
     await accept({ ...best, order: remove(best.order), delays: remove(best.delays) })
@@ -56,10 +59,17 @@ export async function search(cfg, size, replayId, directory = '.latchrook') {
   const targetCount = cfg.targets.length
   let plans, seed = cfg.seed
   if (replayId) {
-    if (!/^[a-f0-9-]{36}$/.test(replayId)) throw Error('Invalid run ID')
-    const old = JSON.parse(readFileSync(directory + '/' + replayId + '.json', 'utf8'))
-    if (old.targetCount !== targetCount || !old.reduced) throw Error('No matching failure')
-    plans = [validate(old.reduced, targetCount)]
+    const invalid = message => Object.assign(new Error(message), { public: true })
+    if (!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(replayId))
+      throw invalid('Invalid run ID. Copy the UUID from a previous search.')
+    let old
+    try {
+      old = JSON.parse(readFileSync(directory + '/' + replayId + '.json', 'utf8'))
+      plans = [validate(old.reduced, targetCount)]
+      if (old.targetCount !== targetCount || old.run !== replayId) throw Error()
+    } catch {
+      throw invalid('No matching saved failure. Use the original directory, run ID and target count.')
+    }
     seed = old.seed
   } else plans = schedules(seed, size, targetCount, cfg.concurrency, cfg.delay)
   const run = randomUUID(), trials = []
@@ -67,14 +77,17 @@ export async function search(cfg, size, replayId, directory = '.latchrook') {
     ...cfg, schedule, concurrency: schedule.order.length,
     requireReceiverTiming: !cfg.allowRelayOnly,
   }, 'custom', 2)
-  let reduced, original
+  let reduced, original, trialRequests = 0, reductionRequests = 0, reductionTrials = 0
   for (const schedule of plans) {
     const t = await execute(schedule)
+    trialRequests += t.attempts.length
     trials.push({ ...t, schedule })
     if (t.verdict !== 'fail') continue
     original = schedule
     reduced = replayId ? schedule : await reduceFailure(schedule, async next => {
       const check = await execute(next)
+      reductionTrials++
+      reductionRequests += check.attempts.length
       return check.verdict === 'fail' && check.confirmedLost === t.confirmedLost
     })
     break
@@ -82,6 +95,7 @@ export async function search(cfg, size, replayId, directory = '.latchrook') {
   const row = summarizeTrials(trials, true, cfg.minOverlapped)
   const exitCode = resultCode([row])
   const record = { run, seed, targetCount, original, reduced, probeKind: cfg.probeKind,
+    trialRequests, reductionRequests, reductionTrials, deliveryAttempts: trialRequests + reductionRequests,
     evidence: row.evidence, exitCode, schedules: trials.map(t => t.schedule) }
   mkdirSync(directory, { recursive: true, mode: 0o700 })
   writeFileSync(directory + '/' + run + '.json', JSON.stringify(record, null, 2), { flag: 'wx', mode: 0o600 })

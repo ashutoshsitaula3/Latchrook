@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { verify, trial } from '../verify.js'
+import { verify, trial } from '../src/verify.js'
 
 export async function fixture(mode, fn, relay = false) {
   const server = spawn(process.execPath, ['examples/receiver.js', mode, ...(relay ? ['--relay-only'] : [])], {

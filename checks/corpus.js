@@ -1,6 +1,6 @@
 import { cpus, platform, arch } from 'node:os'
 import { fixture } from './adaptive.js'
-import { verify } from '../verify.js'
+import { verify } from '../src/verify.js'
 
 // Equal-tailed Clopper–Pearson intervals by inversion of the binomial CDF.
 export function interval(k, n) {

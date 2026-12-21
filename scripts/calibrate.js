@@ -1,4 +1,4 @@
-import { measure } from './checks/measure.js'
+import { measure } from '../checks/measure.js'
 const cells = [30, 10, 3, 1, 0]
   .flatMap((ms) => ['stale', 'correct'].map((k) => [k, ms]))
   .concat([

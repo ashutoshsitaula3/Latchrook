@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { timing, trial, summarizeTrials, resultCode } from './verify.js'
+import { timing, trial, summarizeTrials, resultCode } from '../src/verify.js'
 
 test('receiver clock requires positive intersection between two valid intervals', () => {
   for (const w of [

@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { createServer } from 'node:http'
 import { setTimeout as wait } from 'node:timers/promises'
-import { openQueue } from './storage.js'
+import { openQueue } from '../src/storage.js'
 
 const dir = mkdtempSync(tmpdir() + '/latchrook-')
 let child, origin, received
@@ -162,8 +162,8 @@ test('a recovery job preserves the dead letter and succeeds on a restored shop',
   assert.equal(info.receipts[0].outcome, 'Created')
 })
 
-import { summarize } from './public/trace.js'
-import { openReceiver } from './storage.js'
+import { summarize } from '../public/trace.js'
+import { openReceiver } from '../src/storage.js'
 import { DatabaseSync } from 'node:sqlite'
 
 test('100 jobs, one dropped response, 101 matched attempts and one order', async () => {
@@ -216,8 +216,8 @@ test('event reports omit local endpoint configuration', async () => {
   assert.equal('destination' in (await api('overview')).events[0], false)
 })
 
-import { signed, authentic } from './wire.js'
-import { startWorker } from './worker.js'
+import { signed, authentic } from '../src/wire.js'
+import { startWorker } from '../src/worker.js'
 test('Verify identifies the deliberate race and distinguishes no evidence', async () => {
   for (const [kind, expected] of [
     ['atomic', ['pass', 'pass', 'pass', 'pass']],

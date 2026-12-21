@@ -1,10 +1,10 @@
 #!/usr/bin/env node
-import { sqliteCounter, commandCounter } from './probes.js'
-import { search } from './search.js'
+import { sqliteCounter, commandCounter } from './src/probes.js'
+import { search } from './src/search.js'
 import { parseArgs } from 'node:util'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { localUrl, outgoing } from './wire.js'
-import { verify } from './verify.js'
+import { localUrl, outgoing } from './src/wire.js'
+import { verify } from './src/verify.js'
 
 function usage(message) {
   throw Object.assign(Error(message), { public: true })
@@ -98,6 +98,7 @@ async function main() {
       header: { type: 'string', multiple: true },
       help: { type: 'boolean', short: 'h' },
       init: { type: 'boolean' },
+      summary: { type: 'boolean' },
       annotations: { type: 'boolean' },
     },
   })
@@ -114,6 +115,7 @@ Choose --probe URL, --sqlite PATH [--table orders --column event], or
 --min-overlapped N, --allow-relay-only, --require-receiver-timing
 --config PATH, --init, --body-file PATH, --preset none|stripe|standard
 --offset MS (verify only), --header Name:value, --annotations, --junit PATH
+--summary prints readable results instead of JSON
 Search sends extra requests to reduce failures. Use disposable local data.
 0 no duplicate observed · 1 duplicate or confirmed loss · 2 inconclusive/error`)
     return
@@ -231,7 +233,7 @@ Search sends extra requests to reduce failures. Use disposable local data.
     report = mode === 'verify' ? await verify(cfg, 'custom')
       : await search(cfg, integer('schedules', 1, 60, 10), replayId)
   } finally { counter?.close() }
-  if (report.summary) console.error(report.summary + ' · run ' + report.run)
+  if (!v.summary && report.summary) console.error(report.summary + ' · run ' + report.run)
   if (v.junit)
     try {
       writeFileSync(v.junit, junit(report), { flag: 'wx' })
@@ -259,7 +261,14 @@ Search sends extra requests to reduce failures. Use disposable local data.
           '::' +
           row.label,
       )
-  console.log(
+  if (v.summary) {
+    console.log('Latchrook · exit ' + report.exitCode + ' · run ' + report.run)
+    for (const row of report.rows) console.log(row.name + ' · ' + row.label + ' · rounds ' + row.roundsUsed)
+    if (report.reduced) console.log('Batch size ' + report.original.order.length + ' → ' + report.reduced.order.length)
+    if (mode !== 'verify') console.log('Delivery attempts ' + report.deliveryAttempts +
+      ' · search or replay ' + report.trialRequests + ' · reduction ' + report.reductionRequests +
+      ' across ' + report.reductionTrials + ' trials')
+  } else console.log(
     JSON.stringify(report, (k, v) => (k === 'verdict' && v === 'pass' ? 'no duplicate observed' : v), 2),
   )
   process.exitCode = report.exitCode

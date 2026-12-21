@@ -1,5 +1,5 @@
-import { lockDirectory } from './lock.js'
-import { openQueue, openReceiver } from './storage.js'
+import { lockDirectory } from './src/lock.js'
+import { openQueue, openReceiver } from './src/storage.js'
 import { existsSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 const { values } = parseArgs({

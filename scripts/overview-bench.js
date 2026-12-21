@@ -1,4 +1,4 @@
-import { openQueue, openReceiver } from './storage.js'
+import { openQueue, openReceiver } from '../src/storage.js'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'

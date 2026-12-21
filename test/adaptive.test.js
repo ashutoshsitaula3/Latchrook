@@ -2,8 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { spawn } from 'node:child_process'
-import { fixture } from './checks/adaptive.js'
-import { verify, probeTiming } from './verify.js'
+import { fixture } from '../checks/adaptive.js'
+import { verify, probeTiming } from '../src/verify.js'
 async function cli(...args) {
   const child = spawn(process.execPath, ['cli.js', ...args])
   let out = '',

@@ -14,7 +14,7 @@ node checks/cli-study.js
 npm pack --dry-run
 ```
 
-[Final test output](test-output.txt) includes the reduction check. It uses the uninstrumented example shop and a read-only database probe. A six-request batch reduced to two. Twenty additional runs of that pair each found two effects. This is a deterministic missing-constraint example. A timing-sensitive failure can disappear even when reproducing the full batch.
+The [reduction test](../test/search.test.js) exercises saved failure plans. It uses the uninstrumented example shop and a read-only database probe. A six-request batch reduced to two. Twenty additional runs of that pair each found two effects. This is a deterministic missing-constraint example. A timing-sensitive failure can disappear even when reproducing the full batch.
 
 ## Synthetic corpus
 
@@ -32,6 +32,6 @@ The separate [gate run](gates.txt) ended inconclusive for two processes even tho
 
 The integration workflow runs checks/browser.py and checks/preview.py against local and recorded modes at widths of 390 and 1360 pixels. Tab then Enter moves focus to the main landmark. Enter on a comparison selects its result and moves focus to the details. Checks also cover the dark theme, interval bars, run comparisons and viewport overflow. The workflow reports a separate Lighthouse accessibility result for the recorded page in the job summary. Automated checks cannot establish screen reader usability.
 
-## Earlier studies
+## Archived experiments
 
-The calibration, overlap and adaptive tables in the repository predate v5. They describe the old fixed-round policy. Do not combine those sessions with the new corpus.
+The [v4.4.0 release](https://github.com/ashutoshsitaula3/Latchrook/tree/v4.4.0) preserves the earlier calibration, adaptive tables and overview benchmarks. Its fixed-round policy differed from the current default. Keep its results separate from the v5 corpus.

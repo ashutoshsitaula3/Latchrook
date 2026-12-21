@@ -1,4 +1,4 @@
-import { openQueue } from '../storage.js'
+import { openQueue } from '../src/storage.js'
 const q = openQueue(process.argv[2])
 process.send('ready')
 process.once('message', () => {

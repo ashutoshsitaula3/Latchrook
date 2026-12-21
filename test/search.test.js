@@ -7,12 +7,12 @@ import { tmpdir } from 'node:os'
 import { mkdtempSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import { settle, commandCounter, sqliteCounter } from './probes.js'
-import { schedules, search, reduceFailure } from './search.js'
-import { interval } from './checks/corpus.js'
-import { openQueue } from './storage.js'
-import { fixture } from './checks/adaptive.js'
-import { verify } from './verify.js'
+import { settle, commandCounter, sqliteCounter } from '../src/probes.js'
+import { schedules, search, reduceFailure } from '../src/search.js'
+import { interval } from '../checks/corpus.js'
+import { openQueue } from '../src/storage.js'
+import { fixture } from '../checks/adaptive.js'
+import { verify } from '../src/verify.js'
 
 function temp(t) {
   const dir = mkdtempSync(tmpdir() + '/lr5-')
@@ -76,6 +76,18 @@ test('CLI finds an uninstrumented SQL duplicate and reduces it to two requests t
   }
   const r = await cli(['search','--concurrency','6','--secret','TEST_ONLY'])
   assert.equal(r.reduced.order.length,2)
+  assert.equal(r.trialRequests,6)
+  assert.equal(r.reductionTrials,2)
+  assert.equal(r.reductionRequests,4)
+  assert.equal(r.deliveryAttempts,10)
+  const receipt = new DatabaseSync(db, {readOnly:true})
+  try { assert.equal(receipt.prepare('SELECT COUNT(*) AS n FROM orders').get().n,r.deliveryAttempts) }
+  finally { receipt.close() }
+  const brief = await promisify(execFile)(process.execPath,[resolve('cli.js'),'search',url,'--sqlite',db,
+    '--concurrency','6','--summary'],{cwd}).catch(e=>e)
+  assert.equal(brief.code,1)
+  assert.match(brief.stdout,/Batch size 6 → 2/)
+  assert.match(brief.stdout,/Delivery attempts 10/)
   const file = readFileSync(cwd+'/.latchrook/'+r.run+'.json','utf8')
   assert.ok(!file.includes(url) && !file.includes('TEST_ONLY'))
   assert.equal((await cli(['replay-run',r.run])).rows[0].count,2)
@@ -99,4 +111,31 @@ test('queue migration keeps v4 reports and refuses a newer schema', t => {
   q.db.exec('PRAGMA user_version=6')
   q.db.close()
   assert.throws(()=>openQueue(file), /newer/)
+})
+
+test('the demo compares the same saved pair on two schemas from an unrelated directory', async t => {
+  const cwd = temp(t)
+  const {stdout} = await promisify(execFile)(process.execPath,[resolve('examples/demo.js')],{cwd})
+  assert.match(stdout,/2 deliveries → 2 orders/)
+  assert.match(stdout,/2 deliveries → 1 order/)
+  assert.match(stdout,/exit 2, timing unavailable/)
+})
+
+test('invalid or missing replay IDs explain recovery without exposing file paths', async t => {
+  const cwd = temp(t)
+  for (const [id, expected] of [['bad',/Invalid run ID/],['00000000-0000-0000-0000-000000000000',/No matching saved failure/]]) {
+    const r = await promisify(execFile)(process.execPath,[resolve('cli.js'),'replay-run',id,
+      'http://127.0.0.1:4000/orders','http://127.0.0.1:4000/count'],{cwd}).catch(e=>e)
+    assert.equal(r.code,2)
+    assert.match(r.stderr,expected)
+    assert.ok(!r.stderr.includes(cwd))
+  }
+})
+
+test('reduction falls back when the first pair fails its second confirmation', async () => {
+  let calls = 0
+  const best = await reduceFailure({order:[0,1,2,3],delays:[0,0,0,0],offset:0}, p =>
+    ++calls === 1 || p.order.includes(3))
+  assert.ok(best.order.includes(3))
+  assert.equal(best.order.length,2)
 })

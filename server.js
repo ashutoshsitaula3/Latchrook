@@ -1,12 +1,12 @@
-import { lockDirectory } from './lock.js'
+import { lockDirectory } from './src/lock.js'
 import { fork } from 'node:child_process'
 import { once } from 'node:events'
-import { verify } from './verify.js'
-import { localUrl } from './wire.js'
+import { verify } from './src/verify.js'
+import { localUrl } from './src/wire.js'
 import { createServer } from 'node:http'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { randomBytes, randomUUID } from 'node:crypto'
-import { openQueue, openReceiver } from './storage.js'
+import { openQueue, openReceiver } from './src/storage.js'
 
 const dir = process.env.DATA_DIR || 'data'
 mkdirSync(dir, { recursive: true })
@@ -313,7 +313,7 @@ const server = createServer(async (req, res) => {
   }
 })
 function child(file) {
-  return fork(new URL('./' + file, import.meta.url), [], {
+  return fork(new URL('./src/' + file, import.meta.url), [], {
     execArgv: [],
     stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
   })

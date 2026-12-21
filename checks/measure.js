@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { cpus, platform, arch } from 'node:os'
-import { verify } from '../verify.js'
+import { verify } from '../src/verify.js'
 
 async function cell([handler, ms, parallelRuns, N = 100, relayOnly = false]) {
   const child = spawn(

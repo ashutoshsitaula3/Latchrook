@@ -3,7 +3,7 @@ import { spawn, execFileSync, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { summarizeTrials, resultCode } from './verify.js'
+import { summarizeTrials, resultCode } from '../src/verify.js'
 import assert from 'node:assert/strict'
 function temp(t) {
   const base = mkdtempSync(tmpdir() + '/latchrook-release-')

@@ -2,8 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { promisify } from 'node:util'
 import { execFile } from 'node:child_process'
-import { fixture } from './checks/adaptive.js'
-import { zeroEventReference, summarizeTrials } from './verify.js'
+import { fixture } from '../checks/adaptive.js'
+import { zeroEventReference, summarizeTrials } from '../src/verify.js'
 const run = promisify(execFile)
 test('default CLI stops before a fourth trial without timing and points to instrumentation', async () => {
   await fixture(
