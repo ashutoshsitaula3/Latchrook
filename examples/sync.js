@@ -7,7 +7,7 @@ import { once } from 'node:events'
 
 // The coordinator owns the temporary database. Only the children handle requests.
 export async function startSync() {
-  const dir = mkdtempSync(tmpdir() + '/replay-sync-')
+  const dir = mkdtempSync(tmpdir() + '/latchrook-sync-')
   const path = dir + '/sync.sqlite'
   const db = new DatabaseSync(path)
   db.exec(

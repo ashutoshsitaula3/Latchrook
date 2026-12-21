@@ -4,7 +4,7 @@ import { once } from 'node:events'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 
-const dir = mkdtempSync(tmpdir() + '/replay-bench-')
+const dir = mkdtempSync(tmpdir() + '/latchrook-bench-')
 const q = openQueue(dir + '/queue.sqlite'),
   r = openReceiver(dir + '/shop.sqlite')
 for (let i = 0; i < 500; i++) {

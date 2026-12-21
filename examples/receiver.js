@@ -41,7 +41,7 @@ if (mode === 'sync-two-instance') {
     }, 12)
     return gate.promise
   }
-  const dir = mkdtempSync(tmpdir() + '/replay-orders-')
+  const dir = mkdtempSync(tmpdir() + '/latchrook-orders-')
   const path = dir + '/shop.sqlite'
   const db = new DatabaseSync(path)
   db.exec('CREATE TABLE claims(event TEXT PRIMARY KEY); CREATE TABLE orders(event TEXT NOT NULL)')

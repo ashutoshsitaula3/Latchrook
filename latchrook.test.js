@@ -8,7 +8,7 @@ import { createServer } from 'node:http'
 import { setTimeout as wait } from 'node:timers/promises'
 import { openQueue } from './storage.js'
 
-const dir = mkdtempSync(tmpdir() + '/replay-')
+const dir = mkdtempSync(tmpdir() + '/latchrook-')
 let child, origin, received
 const external = createServer(async (req, res) => {
   let raw = ''
@@ -78,9 +78,9 @@ test('lost acknowledgement commits once and retries via HTTP', async () => {
   )
   assert.equal((await api('overview')).orders.filter((o) => o.event === id).length, 1)
 })
-test('twenty concurrent manual replays and an automatic retry save one order', async () => {
+test('twenty concurrent manual resends and an automatic retry save one order', async () => {
   const { id } = await send('lost')
-  await Promise.all(Array.from({ length: 20 }, () => api('replay', { id })))
+  await Promise.all(Array.from({ length: 20 }, () => api('resend', { id })))
   const info = await settled(id, 21)
   assert.equal(info.attempts.length, 22)
   assert.equal(info.receipts.filter((r) => r.outcome === 'Created').length, 1)
@@ -119,7 +119,7 @@ test('custom endpoint receives the event ID as its idempotency key', async () =>
 })
 test('malformed orders, unknown IDs and private route are rejected', async () => {
   await api('events', { data: { quantity: -1 } }, 400)
-  await api('replay', { id: 'bad' }, 404)
+  await api('resend', { id: 'bad' }, 404)
   assert.equal(
     (
       await fetch(origin + '/shop', {
@@ -356,4 +356,30 @@ test('a completed Verify run is reused for the same request key', async () => {
   assert.ok(first.run)
   assert.equal((await (await check('atomic')).json()).run, first.run)
   assert.equal((await check('racy')).status, 409)
+})
+
+test('resend and the previous route share one idempotency key', async () => {
+  const { id } = await send('healthy')
+  const post = async (route) => {
+    const r = await fetch(origin + '/api/' + route, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'idempotency-key': 'upgrade-' + id },
+      body: JSON.stringify({ id }),
+    })
+    assert.equal(r.status, 202)
+    return r.json()
+  }
+  const original = await post('replay')
+  assert.ok(original.job)
+  assert.deepEqual(await post('resend'), original)
+})
+
+test('signed requests accept either complete header pair and reject mixed pairs', () => {
+  const now = Date.now()
+  const { 'x-latchrook-time': time, 'x-latchrook-signature': sig, ...rest } =
+    signed('test', 'sample', '1', 'healthy', now)
+  const legacy = { ...rest, 'x-replay-time': time, 'x-replay-signature': sig }
+  assert.ok(authentic('test', 'sample', legacy, now))
+  assert.equal(authentic('test', 'sample', { ...legacy, 'x-latchrook-time': time }, now), false)
+  assert.equal(authentic('test', 'sample', { ...rest, 'x-latchrook-time': time, 'x-replay-signature': sig }, now), false)
 })

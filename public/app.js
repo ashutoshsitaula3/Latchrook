@@ -86,7 +86,7 @@ function navigate() {
   modal.close()
   for (const a of document.querySelectorAll('nav a')) a.classList.toggle('selected', a.hash === '#' + tab)
   const [title, desc] = {
-    deliveries: ['Deliveries', 'Inspect webhook attempts, replay events and trace failures.'],
+    deliveries: ['Deliveries', 'Inspect webhook attempts, resend events and trace failures.'],
     orders: ['Orders', 'One row per order saved by the built-in shop.'],
     verify: ['Latchrook Verify', 'Test whether repeated deliveries create extra orders.'],
     guide: ['API guide', 'Send test orders from your terminal or another local application.'],
@@ -112,11 +112,11 @@ function navigate() {
 $('#guide').innerHTML = `<h2>Send a checkout event</h2>
 <p>Run this command while Latchrook is open. Sending it twice creates two distinct events with the same order ID. The shop keeps one order.</p>
 <pre>curl -X POST ${apiOrigin}/api/events -H 'Content-Type: application/json' -d '{"mode":"healthy","data":{"order_id":"ORD-42","item":"Notebook","quantity":2}}'</pre>
-<h3>Inspect and replay</h3>
-<p>Use the ID returned by the first command. Each manual replay starts a separate job and preserves the original event ID. A scheduled retry can still run.</p>
+<h3>Inspect and resend</h3>
+<p>Use the ID returned by the first command. Each manual resend starts a separate job and preserves the original event ID. A scheduled retry can still run.</p>
 <pre>curl '${apiOrigin}/api/event?id=EVENT_ID'
 
-curl -X POST ${apiOrigin}/api/replay -H 'Content-Type: application/json' -d '{"id":"EVENT_ID"}'</pre>
+curl -X POST ${apiOrigin}/api/resend -H 'Content-Type: application/json' -d '{"id":"EVENT_ID"}'</pre>
 <h3>Stress test</h3><p>Queue 10, 25, 50 or 100 copies of one event. Two workers share six delivery slots. The first response is dropped after the shop saves the order. For 25 jobs the expected result is 26 attempts, 25 duplicates and one order. The p95 time is the duration at or above 95% of completed attempts, including failures. It excludes waiting between retries.</p>
 <pre>curl -X POST ${apiOrigin}/api/burst -H 'Content-Type: application/json' -d '{"copies":25}'</pre>
 <h3>Verify a local receiver</h3>
@@ -250,7 +250,7 @@ async function updateDetail() {
     $('#detail').innerHTML = `<div class="eyebrow">${stats.burst ? 'Stress test' : labels[event.mode]}</div>
       <h2 id="dialogTitle">${esc(data.order_id)}</h2><p class="mono">${esc(id)}</p>
       <div id="diagnosis" aria-live="polite"></div>
-      <div class="actions"><button class="primary" data-action="replay">↻ Replay event</button>
+      <div class="actions"><button class="primary" data-action="resend">↻ Resend event</button>
       <button hidden data-action="recover">Retry with shop online</button>
       <button id="export">Export JSON</button></div>
       <p id="problem" role="status"></p>
@@ -368,7 +368,7 @@ document.addEventListener('click', async (e) => {
       $('#filter').value = $('#search').value = ''
       await inspect(result.id)
     }
-    if (action === 'replay' || action === 'recover') {
+    if (action === 'resend' || action === 'recover') {
       const result = await api(action, { id: selected })
       if ($('#problem')) $('#problem').textContent = 'Queued job #' + result.job
       if (selected) await updateDetail()

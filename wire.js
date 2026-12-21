@@ -6,19 +6,22 @@ export function signed(secret, body, attempt, scenario, now = Date.now()) {
     .update(JSON.stringify([timestamp, attempt, scenario, body]))
     .digest('hex')
   return {
-    'x-replay-time': timestamp,
+    'x-latchrook-time': timestamp,
     'x-attempt': attempt,
     'x-scenario': scenario,
-    'x-replay-signature': signature,
+    'x-latchrook-signature': signature,
   }
 }
 export function authentic(secret, body, h, now = Date.now()) {
-  const time = h['x-replay-time'],
-    sig = h['x-replay-signature']
+  const current = 'x-latchrook-time' in h || 'x-latchrook-signature' in h
+  const legacy = 'x-replay-time' in h || 'x-replay-signature' in h
+  if (current === legacy) return false
+  const time = current ? h['x-latchrook-time'] : h['x-replay-time']
+  const sig = current ? h['x-latchrook-signature'] : h['x-replay-signature']
   if (!/^\d{13}$/.test(time) || Math.abs(now - Number(time)) > 60000 || !/^[0-9a-f]{64}$/.test(sig))
     return false
   const expected = signed(secret, body, h['x-attempt'], h['x-scenario'], time)
-  return timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected['x-replay-signature'], 'hex'))
+  return timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expected['x-latchrook-signature'], 'hex'))
 }
 
 export function localUrl(value) {

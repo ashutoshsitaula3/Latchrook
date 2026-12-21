@@ -19,7 +19,7 @@ with sync_playwright() as driver:
             page.click("[data-action=burst]")
             page.get_by_text("Passed · one order saved").wait_for()
             assert page.locator(".trace").count() == copies + 1
-            assert not page.locator("[data-action=replay]").is_visible()
+            assert not page.locator("[data-action=resend]").is_visible()
             page.click(".x")
         page.click("[data-action=demo]")
         assert page.locator(".trace").count() == 2

@@ -675,7 +675,7 @@ summary {
 }
 .recorded [data-action='new'],
 .recorded [data-action='recover'],
-.recorded [data-action='replay'] {
+.recorded [data-action='resend'] {
   display: none;
 }
 .preview:before {

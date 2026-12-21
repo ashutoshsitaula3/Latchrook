@@ -239,7 +239,9 @@ const server = createServer(async (req, res) => {
       }
     }
     function accepted(input, fn) {
-      return send(queue.once(path, key, JSON.stringify(input), fn), 202)
+      // Keep the persisted key namespace so upgrades cannot enqueue the same job twice.
+      const scope = path === '/api/resend' ? '/api/replay' : path
+      return send(queue.once(scope, key, JSON.stringify(input), fn), 202)
     }
     if (path === '/api/events') {
       const mode = data.mode ?? 'healthy'
@@ -261,7 +263,7 @@ const server = createServer(async (req, res) => {
       )
       return accepted(data.id, () => ({ job: queue.enqueue(data.id, 'recovery') }))
     }
-    if (path === '/api/replay') {
+    if (path === '/api/resend' || path === '/api/replay') {
       ensure(
         typeof data.id === 'string' && queue.one('SELECT 1 FROM events WHERE id=?', data.id),
         'Unknown event',

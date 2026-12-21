@@ -6,9 +6,9 @@ Latchrook tests whether a webhook receiver creates extra orders or loses work wh
 It records HTTP attempts, compares relay timing with receiver read-to-write intervals and checks committed effects through a count endpoint.
 Run it locally with Node.js 24 or explore the bundled offline demo. No runtime packages are required.
 
-[Recorded demo on GitHub Pages](https://ashutoshsitaula3.github.io/Latchrook/?v=4.3.1#verify) · [Local test output](docs/test-output.txt)
+[Recorded demo on GitHub Pages](https://ashutoshsitaula3.github.io/Latchrook/?v=4.4.0#verify) · [Local test output](docs/test-output.txt)
 
-Previously published as Replay. Existing integrations can keep using `/api/replay`, the `x-replay-*` signing headers and `REPLAY_SIGNING_SECRET`.
+Use **Resend event** to retry a delivery manually. The previous endpoint still accepts requests and shares the same idempotency keys with `/api/resend`.
 
 ## Try the CI gate
 
@@ -241,7 +241,7 @@ Network errors, 408, 429 and 5xx responses use exponential backoff. Defaults are
 | Method | Route | Purpose |
 | --- | --- | --- |
 | POST | /api/events | Create a job with mode and data containing order_id, item and quantity |
-| POST | /api/replay or /api/recover | Supply an existing event id |
+| POST | /api/resend or /api/recover | Supply an existing event id |
 | POST | /api/burst or /api/demo | Supply copies (10, 25, 50, 100) or an empty object for the demo |
 | POST | /api/verify | kind atomic, racy, shared or configured custom. rounds 1, 3 or 6, delay 0–50 ms and seed |
 | GET | /api/runs or /api/run?id=… | Latest 50 run summaries or one full report |
@@ -258,7 +258,7 @@ Run one application per DATA_DIR, default data/. Stop before upgrading and back 
 | --- | --- |
 | SQLite receivers and their expected exit codes | `npm run --silent examples` and docs/examples.txt |
 | Overlap thresholds, live pruning refusal, JUnit and CLI initialization | `node --test release.test.js` |
-| Delivery retries, one saved order, lease recovery, shared relay | `node --test replay.test.js` |
+| Delivery retries, one saved order, lease recovery, shared relay | `node --test latchrook.test.js` |
 | Four processes claim 2,000 jobs once, schema upgrade, pruning, signatures and CLI exits | `npm test` |
 | Duplicate detection by latency, false positives and inconclusive rounds | `CELL_WORKERS=7 npm run --silent calibrate` and calibration.tsv |
 | Child process study and forced overlap | `node checks/overlap-study.js` and docs/overlap-study.tsv |

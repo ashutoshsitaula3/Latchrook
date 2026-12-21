@@ -22,7 +22,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as driver:
             page.wait_for_selector(".online")
             page.click("[data-action=demo]")
             page.locator("#history .entry").filter(has_text="Duplicate ignored").last.wait_for()
-            page.click("[data-action=replay]")
+            page.click("[data-action=resend]")
             page.get_by_text("Queued job", exact=False).wait_for()
             page.click(".x")
             page.click("[data-action=new]")

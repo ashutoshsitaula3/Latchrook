@@ -1,8 +1,12 @@
+# Latchrook v4.4.0
+
+Use **Resend event** in the dashboard or POST to `/api/resend`. Both the new endpoint and its legacy alias share the same stored idempotency keys. Internal deliveries use `x-latchrook-time` and `x-latchrook-signature`. Older signed requests remain supported. Use `LATCHROOK_SIGNING_SECRET` for CLI signing.
+
 # Latchrook v4.3.1
 
-Replay is now Latchrook. The dashboard, CLI, report downloads and offline preview use the new name. Existing database files, signing headers, environment variables and API routes remain compatible.
+The dashboard, CLI, report downloads and offline preview use the new name. Existing database files, signing headers, environment variables and API routes remain compatible.
 
-# Replay v4.3.0
+# v4.3.0
 
 Auto mode now requires receiver windows. A count-only probe returns exit 2 at the first race trial without timing unless an actual failure was observed. For a diagnostic run with the old behavior, use `--allow-relay-only`. Fixed rounds keep their previous evidence policy unless strict timing is requested.
 
@@ -10,14 +14,14 @@ Auto mode now requires receiver windows. A count-only probe returns exit 2 at th
 - Clean instrumented scenarios show a fixed-sample reference to illustrate uncertainty. Adaptive runs do not establish a production risk bound.
 - Run `npm run gates` to compare policies and `node checks/cli-study.js` to verify the default through fresh CLI processes. GitHub Actions now runs the gates walkthrough.
 
-# Replay v4.2.0
+# v4.2.0
 
 - The CLI now defaults to adaptive rounds. Pin `--rounds 6` for the previous fixed schedule. Auto stops at the first confirmed failure and reports the scenarios reached.
 - Use `--require-receiver-timing` for a strict CI gate. Without it a relay-only success still exits 0 and emits a warning.
 - Repeat `--target` to test multiple instances with an aggregate probe. Timing windows across processes require a shared epoch clock.
 - Run `npm run gates` for the terminal demo and `node checks/measure.js` to reproduce the study. The public preview uses synthetic recordings only.
 
-# Replay v4.1.0
+# v4.1.0
 
 Run `npm run evidence` for a side-by-side demonstration of network overlap, receiver overlap, duplicate orders and a database-enforced unique write.
 
@@ -26,7 +30,7 @@ Run `npm run evidence` for a side-by-side demonstration of network overlap, rece
 - SQLite fixtures include a zero-delay stale read and two receivers with a 12 ms quiet period. Separate-process experiments record both concurrency levels and timing disagreements.
 - The extended probe is optional. Historical reports are unchanged. Receiver timing and loss confirmation are self-reported. Treat the results as evidence about the observed workload only.
 
-# Replay v4.0.0
+# v4.0.0
 
 This release adds repeated webhook verification, controlled retry offsets and an interactive local receiver comparison.
 
@@ -38,7 +42,7 @@ This release adds repeated webhook verification, controlled retry offsets and an
 
 ## Upgrade notes
 
-Stop Replay and back up the data directory before starting this version. Historical reports retain their original verdicts. A CLI run with fewer than three rounds needs an explicit lower threshold to earn exit 0. Review the README before interpreting the results. The browser's short 1-round mode uses one required overlap.
+Stop the server and back up the data directory before starting this version. Historical reports retain their original verdicts. A CLI run with fewer than three rounds needs an explicit lower threshold to earn exit 0. Review the README before interpreting the results. The browser's short 1-round mode uses one required overlap.
 
 ## Release checks
 

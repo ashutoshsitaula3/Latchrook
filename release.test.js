@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { summarizeTrials, resultCode } from './verify.js'
 import assert from 'node:assert/strict'
 function temp(t) {
-  const base = mkdtempSync(tmpdir() + '/replay-release-')
+  const base = mkdtempSync(tmpdir() + '/latchrook-release-')
   t.after(() => rmSync(base, { recursive: true, force: true }))
   return base
 }

@@ -63,7 +63,7 @@ export function summarize({ event, jobs, attempts, receipts, order }) {
     description = pending.length
       ? 'The shop committed the order. A retry can still arrive.'
       : dead
-        ? 'The order exists even though a job failed. Inspect the receipts before replaying.'
+        ? 'The order exists even though a job failed. Inspect the receipts before resending.'
         : failed
           ? 'The sender saw a failure. The shop ledger confirms a single order.'
           : 'The shop recorded this order once.'
